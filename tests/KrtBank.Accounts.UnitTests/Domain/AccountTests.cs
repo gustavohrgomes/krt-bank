@@ -24,6 +24,17 @@ public class AccountTests
     }
 
     [Fact]
+    public void Open_GivenTimeWithSubMicrosecondTicks_ThenTimestampsAreTruncatedToMicroseconds()
+    {
+        var now = Now.AddTicks(1_234_567); // 123456.7 µs
+
+        var account = Account.Open(Name, Cpf, now);
+
+        account.CreatedAt.Should().Be(Now.AddTicks(1_234_560));
+        account.UpdatedAt.Should().Be(Now.AddTicks(1_234_560));
+    }
+
+    [Fact]
     public void Open_ThenIdIsGuidVersion7()
     {
         var account = Account.Open(Name, Cpf, Now);

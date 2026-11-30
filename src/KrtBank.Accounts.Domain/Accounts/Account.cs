@@ -48,8 +48,16 @@ public sealed class Account : AggregateRoot
         ArgumentNullException.ThrowIfNull(holderName);
         ArgumentNullException.ThrowIfNull(cpf);
 
+        now = ToMicroseconds(now);
         var account = new Account(Guid.CreateVersion7(now), holderName, cpf, now);
         account.Raise(new AccountOpenedDomainEvent(account.Id, now));
         return account;
     }
+
+    /// <summary>
+    /// Timestamps keep microsecond precision (what the database stores), so the value returned
+    /// at write time, the one read back and the one carried by events are identical.
+    /// </summary>
+    private static DateTimeOffset ToMicroseconds(DateTimeOffset value) =>
+        value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
 }
