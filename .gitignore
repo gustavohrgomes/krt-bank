@@ -3,3 +3,6 @@ bin/
 obj/
 *.user
 .vs/
+
+# Override the global gitignore (**/docs/): ADRs live here
+!docs/
