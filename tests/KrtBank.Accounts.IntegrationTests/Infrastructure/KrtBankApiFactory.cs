@@ -41,6 +41,7 @@ public sealed class KrtBankApiFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
         builder.UseSetting("ConnectionStrings:RabbitMq", _rabbitMq.GetConnectionString());
         builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
+        builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
     }
 
     public override async ValueTask DisposeAsync()
