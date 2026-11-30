@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="NetArchTest.Rules" />
+    <PackageReference Include="coverlet.MTP" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\KrtBank.Accounts.Domain\KrtBank.Accounts.Domain.csproj" />
+    <ProjectReference Include="..\..\src\KrtBank.Accounts.Application\KrtBank.Accounts.Application.csproj" />
+    <ProjectReference Include="..\..\src\KrtBank.Accounts.Contracts\KrtBank.Accounts.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\KrtBank.Accounts.Infrastructure\KrtBank.Accounts.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\KrtBank.Accounts.Api\KrtBank.Accounts.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="AwesomeAssertions" />
+  </ItemGroup>
+
+</Project>

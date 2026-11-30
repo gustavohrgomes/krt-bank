@@ -1,0 +1,54 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Testcontainers.PostgreSql;
+using Testcontainers.RabbitMq;
+using Testcontainers.Redis;
+
+namespace KrtBank.Accounts.IntegrationTests.Infrastructure;
+
+/// <summary>
+/// Boots the real API against throwaway PostgreSQL, RabbitMQ and Redis containers.
+/// Shared by every test in the assembly (see <see cref="AssemblyFixture"/>), so the
+/// containers start once per test run.
+/// </summary>
+public sealed class KrtBankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine")
+        .WithDatabase("krtbank")
+        .WithUsername("krtbank")
+        .WithPassword("krtbank")
+        .Build();
+
+    private readonly RabbitMqContainer _rabbitMq = new RabbitMqBuilder("rabbitmq:4-management-alpine")
+        .WithUsername("krtbank")
+        .WithPassword("krtbank")
+        .Build();
+
+    private readonly RedisContainer _redis = new RedisBuilder("redis:8-alpine")
+        .Build();
+
+    public async ValueTask InitializeAsync()
+    {
+        await Task.WhenAll(
+            _postgres.StartAsync(),
+            _rabbitMq.StartAsync(),
+            _redis.StartAsync());
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
+        builder.UseSetting("ConnectionStrings:RabbitMq", _rabbitMq.GetConnectionString());
+        builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await Task.WhenAll(
+            _postgres.DisposeAsync().AsTask(),
+            _rabbitMq.DisposeAsync().AsTask(),
+            _redis.DisposeAsync().AsTask());
+    }
+}
