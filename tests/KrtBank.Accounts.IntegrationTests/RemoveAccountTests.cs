@@ -1,11 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using JasperFx.Core;
 using KrtBank.Accounts.Contracts;
 using KrtBank.Accounts.IntegrationTests.Infrastructure;
-using Wolverine;
-using Wolverine.Tracking;
+using RabbitMQ.Client;
 
 namespace KrtBank.Accounts.IntegrationTests;
 
@@ -21,28 +19,23 @@ public class RemoveAccountTests(KrtBankApiFactory factory)
         var cpf = CpfGenerator.Next();
         var accountId = await OpenAsync(client, cpf);
 
-        var session = await factory.Services
-            .TrackActivity()
-            .Timeout(30.Seconds())
-            .ExecuteAndWaitAsync((Func<IMessageContext, Task>)(async _ =>
-            {
-                var removed = await client.DeleteAsync($"{Accounts}/{accountId}", Ct);
-                removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
-            }));
+        await using var connection = await new ConnectionFactory { Uri = new Uri(factory.RabbitMqConnectionString) }
+            .CreateConnectionAsync(Ct);
+        await using var channel = await connection.CreateChannelAsync(cancellationToken: Ct);
+        var queue = (await channel.QueueDeclareAsync(exclusive: true, cancellationToken: Ct)).QueueName;
+        await channel.QueueBindAsync(queue, AccountEventTopology.AccountRemovedExchange, routingKey: "", cancellationToken: Ct);
 
-        var envelope = session.Sent.Envelopes().Single(e => e.Message is AccountRemoved r && r.AccountId == accountId);
-        envelope.Destination!.ToString().Should().Contain(AccountEventTopology.AccountRemovedExchange);
-        envelope.MessageType.Should().Be("account-removed.v1");
-        var message = (AccountRemoved)envelope.Message!;
-        message.Should().BeEquivalentTo(new
-        {
-            AccountId = accountId,
-            HolderName = "Maria da Silva",
-            Cpf = cpf,
-            Status = AccountStatus.Active,
-            AccountVersion = 2,
-        });
-        message.RemovedAt.Should().Be(message.OccurredAt);
+        var removed = await client.DeleteAsync($"{Accounts}/{accountId}", Ct);
+
+        removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var payload = await ReceiveAsync(channel, queue, json => json.GetProperty("accountId").GetGuid() == accountId);
+        payload.GetProperty("cpf").GetString().Should().Be(cpf);
+        payload.GetProperty("holderName").GetString().Should().Be("Maria da Silva");
+        payload.GetProperty("status").GetString().Should().Be("Active");
+        payload.GetProperty("accountVersion").GetInt32().Should().Be(2);
+        payload.GetProperty("eventId").GetGuid().Version.Should().Be(7);
+        payload.GetProperty("removedAt").GetDateTimeOffset()
+            .Should().Be(payload.GetProperty("occurredAt").GetDateTimeOffset());
 
         await ShouldBeProblem(await client.GetAsync($"{Accounts}/{accountId}", Ct), HttpStatusCode.NotFound, "account.not_found");
         await ShouldBeProblem(await client.DeleteAsync($"{Accounts}/{accountId}", Ct), HttpStatusCode.NotFound, "account.not_found");
@@ -91,6 +84,28 @@ public class RemoveAccountTests(KrtBankApiFactory factory)
         var opened = await client.PostAsJsonAsync(Accounts, new { holderName = "Maria da Silva", cpf }, Ct);
         opened.StatusCode.Should().Be(HttpStatusCode.Created);
         return (await opened.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+    }
+
+    private static async Task<JsonElement> ReceiveAsync(IChannel channel, string queue, Func<JsonElement, bool> match)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            var delivery = await channel.BasicGetAsync(queue, autoAck: true, Ct);
+            if (delivery is null)
+            {
+                await Task.Delay(100, Ct);
+                continue;
+            }
+
+            var json = JsonDocument.Parse(delivery.Body).RootElement;
+            if (match(json))
+            {
+                return json;
+            }
+        }
+
+        throw new TimeoutException($"No matching message arrived on {queue}.");
     }
 
     private static async Task<JsonElement> ShouldBeProblem(HttpResponseMessage response, HttpStatusCode status, string code)
