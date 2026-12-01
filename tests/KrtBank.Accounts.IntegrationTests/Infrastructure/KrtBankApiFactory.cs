@@ -30,6 +30,9 @@ public sealed class KrtBankApiFactory : WebApplicationFactory<Program>, IAsyncLi
     /// <summary>For tests that bind their own queue to an exchange, as a consumer would.</summary>
     public string RabbitMqConnectionString => _rabbitMq.GetConnectionString();
 
+    /// <summary>For tests that play a concurrent writer straight against the database.</summary>
+    public string PostgresConnectionString => _postgres.GetConnectionString();
+
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(

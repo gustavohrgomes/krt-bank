@@ -24,6 +24,8 @@ internal sealed class CodedExceptionHandler(
         [AccountErrorCodes.InvalidHolderName] = StatusCodes.Status400BadRequest,
         [AccountUseCaseErrors.NotFoundCode] = StatusCodes.Status404NotFound,
         [AccountUseCaseErrors.CpfAlreadyRegisteredCode] = StatusCodes.Status409Conflict,
+        [AccountUseCaseErrors.ConcurrencyConflictCode] = StatusCodes.Status409Conflict,
+        [AccountUseCaseErrors.PreconditionFailedCode] = StatusCodes.Status412PreconditionFailed,
     };
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)

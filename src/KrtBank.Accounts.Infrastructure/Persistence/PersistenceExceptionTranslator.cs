@@ -20,6 +20,8 @@ public static class PersistenceExceptionTranslator
                 SqlState: PostgresErrorCodes.UniqueViolation,
                 ConstraintName: AccountConfiguration.CpfUniqueIndex,
             } } => AccountUseCaseErrors.CpfAlreadyRegistered(),
+            // The Version concurrency token matched no row: someone else changed the Account first.
+            DbUpdateConcurrencyException => AccountUseCaseErrors.ConcurrencyConflict(),
             _ => null,
         };
 }

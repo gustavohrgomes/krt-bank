@@ -19,6 +19,15 @@ public sealed record OpenAccountRequest
     public string? Cpf { get; init; }
 }
 
+/// <summary>Renames the Holder. The CPF cannot be changed: there is no field for it.</summary>
+public sealed record ChangeHolderNameRequest
+{
+    /// <summary>The Holder's new full name.</summary>
+    /// <example>Maria Souza</example>
+    [Required]
+    public string? HolderName { get; init; }
+}
+
 /// <summary>An Account. Its version travels in the <c>ETag</c> header.</summary>
 public sealed record AccountResponse
 {

@@ -46,4 +46,46 @@ public sealed class AccountsController(IMessageBus bus) : ControllerBase
         var page = await bus.InvokeAsync<AccountPage>(request.ToQuery(), cancellationToken);
         return Ok(AccountPageResponse.From(page));
     }
+
+    /// <summary>Renames the Holder. Sending the current name changes nothing (still 204).</summary>
+    /// <remarks>Optional <c>If-Match: "{version}"</c>: a different version is a 412.</remarks>
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status412PreconditionFailed, "application/problem+json")]
+    public Task<IActionResult> ChangeHolderName(Guid id, ChangeHolderNameRequest request, CancellationToken cancellationToken) =>
+        ChangeAsync(new ChangeHolderName(id, request.HolderName!, ExpectedVersion()), cancellationToken);
+
+    /// <summary>Activates the Account. Activating an Active Account changes nothing (still 204).</summary>
+    /// <remarks>Optional <c>If-Match: "{version}"</c>: a different version is a 412.</remarks>
+    [HttpPost("{id:guid}/activate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status412PreconditionFailed, "application/problem+json")]
+    public Task<IActionResult> Activate(Guid id, CancellationToken cancellationToken) =>
+        ChangeAsync(new ActivateAccount(id, ExpectedVersion()), cancellationToken);
+
+    /// <summary>Deactivates the Account. Deactivating an Inactive Account changes nothing (still 204).</summary>
+    /// <remarks>Optional <c>If-Match: "{version}"</c>: a different version is a 412.</remarks>
+    [HttpPost("{id:guid}/deactivate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status412PreconditionFailed, "application/problem+json")]
+    public Task<IActionResult> Deactivate(Guid id, CancellationToken cancellationToken) =>
+        ChangeAsync(new DeactivateAccount(id, ExpectedVersion()), cancellationToken);
+
+    /// <summary>Runs a Change command and answers 204 with the Account's (possibly new) <c>ETag</c>.</summary>
+    private async Task<IActionResult> ChangeAsync(object command, CancellationToken cancellationToken)
+    {
+        var account = await bus.InvokeAsync<AccountDetails>(command, cancellationToken);
+
+        Response.Headers[HeaderNames.ETag] = AccountETag.From(account.Version);
+        return NoContent();
+    }
+
+    private int? ExpectedVersion() => AccountETag.ExpectedVersion(Request.GetTypedHeaders().IfMatch);
 }
