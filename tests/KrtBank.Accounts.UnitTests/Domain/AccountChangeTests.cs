@@ -1,3 +1,4 @@
+using KrtBank.Accounts.Domain;
 using KrtBank.Accounts.Domain.Accounts;
 using KrtBank.Accounts.Domain.Accounts.Events;
 
@@ -96,6 +97,46 @@ public class AccountChangeTests
         account.ChangeHolderName(HolderName.Create("Maria Souza"), Later.AddTicks(1_234_567));
 
         account.UpdatedAt.Should().Be(Later.AddTicks(1_234_560));
+    }
+
+    [Fact]
+    public void ChangeHolderName_GivenRemovedAccount_ThenThrowsDomainException()
+    {
+        var account = RemovedAccount();
+
+        var act = () => account.ChangeHolderName(HolderName.Create("Maria Souza"), Later);
+
+        act.Should().Throw<DomainException>().Which.Code.Should().Be(AccountErrorCodes.AccountRemoved);
+        account.HolderName.Should().Be(HolderName.Create("Maria da Silva"));
+    }
+
+    [Fact]
+    public void Activate_GivenRemovedAccount_ThenThrowsDomainException()
+    {
+        var account = RemovedAccount();
+
+        var act = () => account.Activate(Later);
+
+        act.Should().Throw<DomainException>().Which.Code.Should().Be(AccountErrorCodes.AccountRemoved);
+    }
+
+    [Fact]
+    public void Deactivate_GivenRemovedAccount_ThenThrowsDomainException()
+    {
+        var account = RemovedAccount();
+
+        var act = () => account.Deactivate(Later);
+
+        act.Should().Throw<DomainException>().Which.Code.Should().Be(AccountErrorCodes.AccountRemoved);
+        account.Status.Should().Be(AccountStatus.Active);
+    }
+
+    private static Account RemovedAccount()
+    {
+        var account = OpenedAccount();
+        account.Remove(OpenedAt);
+        account.ClearDomainEvents();
+        return account;
     }
 
     private static Account OpenedAccount()

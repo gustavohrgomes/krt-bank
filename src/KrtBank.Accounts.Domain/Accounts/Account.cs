@@ -61,6 +61,7 @@ public sealed class Account : AggregateRoot
     public void ChangeHolderName(HolderName holderName, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(holderName);
+        EnsureNotRemoved();
         if (holderName == HolderName)
         {
             return;
@@ -74,6 +75,7 @@ public sealed class Account : AggregateRoot
     /// <summary>Activates the Account. Activating an Active Account is not a Change: nothing happens.</summary>
     public void Activate(DateTimeOffset now)
     {
+        EnsureNotRemoved();
         if (Status == AccountStatus.Active)
         {
             return;
@@ -87,6 +89,7 @@ public sealed class Account : AggregateRoot
     /// <summary>Deactivates the Account. Deactivating an Inactive Account is not a Change: nothing happens.</summary>
     public void Deactivate(DateTimeOffset now)
     {
+        EnsureNotRemoved();
         if (Status == AccountStatus.Inactive)
         {
             return;
