@@ -27,6 +27,9 @@ public sealed class KrtBankApiFactory : WebApplicationFactory<Program>, IAsyncLi
     private readonly RedisContainer _redis = new RedisBuilder("redis:8-alpine")
         .Build();
 
+    /// <summary>For tests that bind their own queue to an exchange, as a consumer would.</summary>
+    public string RabbitMqConnectionString => _rabbitMq.GetConnectionString();
+
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(

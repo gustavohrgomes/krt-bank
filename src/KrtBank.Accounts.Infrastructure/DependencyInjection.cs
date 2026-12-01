@@ -1,6 +1,7 @@
 using KrtBank.Accounts.Application;
 using KrtBank.Accounts.Application.Accounts;
 using KrtBank.Accounts.Domain.Accounts;
+using KrtBank.Accounts.Infrastructure.Messaging;
 using KrtBank.Accounts.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -20,7 +21,7 @@ public static class DependencyInjection
     /// <summary>
     /// Registers the infrastructure adapters. Wolverine is the in-process mediator
     /// (<c>IMessageBus.InvokeAsync</c>); handlers are discovered in the Application assembly.
-    /// The outbox and the RabbitMQ transport (ADR 0001) plug in here later.
+    /// Integration events go through the outbox to RabbitMQ (ADR 0001, see <see cref="AccountEventMessaging"/>).
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
@@ -51,6 +52,8 @@ public static class DependencyInjection
             // Handlers whose dependencies reach AccountsDbContext get SaveChangesAsync after they return.
             opts.UseEntityFrameworkCoreTransactions();
             opts.Policies.AutoApplyTransactions();
+
+            opts.PublishAccountEvents(new Uri(configuration.GetConnectionString("RabbitMq")!));
         });
 
         return services;

@@ -9,6 +9,7 @@
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="$(WolverineVersion)" />
     <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="$(WolverineVersion)" />
     <PackageVersion Include="WolverineFx.Postgresql" Version="$(WolverineVersion)" />
+    <PackageVersion Include="WolverineFx.RabbitMQ" Version="$(WolverineVersion)" />
   </ItemGroup>
   <ItemGroup Label="Persistence">
     <!-- Keep every Microsoft.* package on 10.0.x: Wolverine 6.x pins Microsoft.Extensions.Hosting below 11 -->
