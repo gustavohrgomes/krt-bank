@@ -53,11 +53,16 @@ public static class AccountCaching
         return services;
     }
 
-    /// <summary>Never abort on connect: the API must start, and read from the database, with Redis down.</summary>
+    /// <summary>
+    /// Never abort on connect: the API must start, and read from the database, with Redis down.
+    /// Fail fast while disconnected: the default backlog holds each command until the 5s async timeout,
+    /// which would turn every read into a 5s read while Redis is down.
+    /// </summary>
     private static ConfigurationOptions RedisOptions(string connectionString)
     {
         var options = ConfigurationOptions.Parse(connectionString);
         options.AbortOnConnectFail = false;
+        options.BacklogPolicy = BacklogPolicy.FailFast;
         return options;
     }
 }
