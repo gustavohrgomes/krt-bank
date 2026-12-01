@@ -1,0 +1,60 @@
+### KRT Bank Accounts API: full flow
+# open -> read twice (the second read is served by the cache) -> change holder name -> deactivate -> remove
+#
+# docker compose up --build  -> http://localhost:8080 (default below)
+# dotnet run (http profile)  -> http://localhost:5113
+#
+# The CPF is unique, also for Removed Accounts: running the flow again needs another valid CPF
+# (or a fresh database: docker compose down -v).
+# Watch the events in the worker logs (docker compose logs -f worker) and the end-to-end trace
+# in the Aspire Dashboard (http://localhost:18888).
+
+@baseUrl = http://localhost:8080
+@cpf = 529.982.247-25
+
+### 1. Open an Account -> 201 + Location + ETag; publishes AccountOpened
+# @name open
+POST {{baseUrl}}/api/v1/accounts
+Content-Type: application/json
+
+{
+  "holderName": "Maria da Silva",
+  "cpf": "{{cpf}}"
+}
+
+###
+@accountId = {{open.response.body.$.id}}
+
+### 2. Read it -> 200 + ETag (cache miss: reads the database and fills the cache)
+GET {{baseUrl}}/api/v1/accounts/{{accountId}}
+
+### 3. Read it again -> 200 (cache hit: no database query)
+# @name read
+GET {{baseUrl}}/api/v1/accounts/{{accountId}}
+
+### 4. Change the holder name -> 204 + new ETag; publishes AccountChanged (HolderNameChanged) and evicts the cache
+# If-Match is optional; a stale version answers 412 account.precondition_failed.
+# @name rename
+PUT {{baseUrl}}/api/v1/accounts/{{accountId}}
+Content-Type: application/json
+If-Match: {{read.response.headers.ETag}}
+
+{
+  "holderName": "Maria da Silva Souza"
+}
+
+### 5. Deactivate -> 204 + new ETag; publishes AccountChanged (Deactivated)
+POST {{baseUrl}}/api/v1/accounts/{{accountId}}/deactivate
+If-Match: {{rename.response.headers.ETag}}
+
+### 6. Remove -> 204; publishes AccountRemoved
+DELETE {{baseUrl}}/api/v1/accounts/{{accountId}}
+
+### 7. Read after removal -> 404 account.not_found
+GET {{baseUrl}}/api/v1/accounts/{{accountId}}
+
+### Health: liveness (no dependencies) and readiness (PostgreSQL, RabbitMQ, Redis)
+GET {{baseUrl}}/health/live
+
+###
+GET {{baseUrl}}/health/ready
