@@ -1,5 +1,6 @@
 # Local demo stack. Credentials are in clear text on purpose (local only).
-# Infra only: docker compose up postgres rabbitmq redis
+#   Everything:  docker compose up --build
+#   Infra only:  docker compose up postgres rabbitmq redis aspire-dashboard   (then dotnet run the API/worker)
 name: krtbank
 
 services:
@@ -43,6 +44,58 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Traces, metrics and logs (OTLP). UI: http://localhost:18888 (no login, local only).
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13
+    environment:
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports:
+      - "18888:18888" # UI
+      - "4317:18889"  # OTLP gRPC, for an API/worker started with dotnet run
+
+  api:
+    build:
+      context: .
+      dockerfile: src/KrtBank.Accounts.Api/Dockerfile
+    environment:
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=krtbank;Username=krtbank;Password=krtbank"
+      ConnectionStrings__RabbitMq: "amqp://krtbank:krtbank@rabbitmq:5672/"
+      ConnectionStrings__Redis: "redis:6379"
+      Database__ApplyMigrationsOnStartup: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://aspire-dashboard:18889"
+      OTEL_SERVICE_NAME: "krtbank-accounts-api"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      aspire-dashboard:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  worker:
+    build:
+      context: .
+      dockerfile: src/KrtBank.Consumers.Sample/Dockerfile
+    environment:
+      ConnectionStrings__RabbitMq: "amqp://krtbank:krtbank@rabbitmq:5672/"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://aspire-dashboard:18889"
+      OTEL_SERVICE_NAME: "krtbank-consumers-sample"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      aspire-dashboard:
+        condition: service_started
 
 volumes:
   postgres-data:
