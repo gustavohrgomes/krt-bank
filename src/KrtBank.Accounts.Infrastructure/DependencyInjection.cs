@@ -1,6 +1,7 @@
 using KrtBank.Accounts.Application;
 using KrtBank.Accounts.Application.Accounts;
 using KrtBank.Accounts.Domain.Accounts;
+using KrtBank.Accounts.Infrastructure.Caching;
 using KrtBank.Accounts.Infrastructure.Messaging;
 using KrtBank.Accounts.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +38,9 @@ public static class DependencyInjection
                 npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", AccountsDbContext.Schema)),
             optionsLifetime: ServiceLifetime.Singleton);
         services.AddScoped<IAccountRepository, AccountRepository>();
-        services.AddScoped<IAccountQueries, AccountQueries>();
+        services.AddScoped<AccountQueries>();
+        services.AddScoped<IAccountQueries, CachedAccountQueries>();
+        services.AddAccountCache(configuration.GetConnectionString("Redis")!);
         services.AddSingleton(TimeProvider.System);
 
         services.AddWolverine(opts =>
