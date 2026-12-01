@@ -34,6 +34,12 @@ public static class ServiceDefaultsExtensions
     private const string ReadyTag = "ready";
 
     /// <summary>
+    /// Shared by the OTel SDK (traces, metrics) and the Serilog OTLP sink (logs): with different resource
+    /// attributes the Aspire Dashboard would list logs and traces as two separate resources.
+    /// </summary>
+    private static readonly string ServiceInstanceId = Guid.NewGuid().ToString();
+
+    /// <summary>
     /// Console logger used until the host builds its own (Serilog's two-stage initialization),
     /// so startup failures are logged too.
     /// </summary>
@@ -104,7 +110,11 @@ public static class ServiceDefaultsExtensions
                 {
                     o.Endpoint = otlpEndpoint;
                     o.Protocol = OtlpProtocol.Grpc;
-                    o.ResourceAttributes = new Dictionary<string, object> { ["service.name"] = serviceName };
+                    o.ResourceAttributes = new Dictionary<string, object>
+                    {
+                        ["service.name"] = serviceName,
+                        ["service.instance.id"] = ServiceInstanceId,
+                    };
                 });
             }
         });
@@ -113,7 +123,7 @@ public static class ServiceDefaultsExtensions
     private static void AddOpenTelemetryDefaults(this IHostApplicationBuilder builder)
     {
         var otel = builder.Services.AddOpenTelemetry()
-            .ConfigureResource(r => r.AddService(ServiceName(builder)))
+            .ConfigureResource(r => r.AddService(ServiceName(builder), serviceInstanceId: ServiceInstanceId))
             .WithTracing(tracing => tracing
                 .AddAspNetCoreInstrumentation(o =>
                     o.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/health"))
