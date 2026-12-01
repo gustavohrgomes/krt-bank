@@ -9,7 +9,7 @@ namespace KrtBank.Accounts.Api.Errors;
 
 /// <summary>
 /// Global translation of exceptions into ProblemDetails (RFC 9457) carrying a stable <c>code</c>.
-/// Add a row to <see cref="StatusByCode"/> when a new coded error appears.
+/// Add a row to <see cref="ErrorsByCode"/> when a new coded error appears; an unmapped code answers 500.
 /// </summary>
 internal sealed class CodedExceptionHandler(
     IProblemDetailsService problemDetails,
@@ -18,46 +18,25 @@ internal sealed class CodedExceptionHandler(
     public const string InternalErrorCode = "internal_error";
     private const string UnexpectedErrorDetail = "An unexpected error occurred.";
 
-    private static readonly Dictionary<string, int> StatusByCode = new()
+    /// <summary>
+    /// HTTP status per error code. <c>PublicCode</c>/<c>PublicDetail</c>, when set, replace the code and message
+    /// the client sees: a Removed Account looks nonexistent.
+    /// </summary>
+    private static readonly Dictionary<string, HttpError> ErrorsByCode = new()
     {
-        [AccountErrorCodes.InvalidCpf] = StatusCodes.Status400BadRequest,
-        [AccountErrorCodes.InvalidHolderName] = StatusCodes.Status400BadRequest,
-        [AccountUseCaseErrors.NotFoundCode] = StatusCodes.Status404NotFound,
-        [AccountUseCaseErrors.CpfAlreadyRegisteredCode] = StatusCodes.Status409Conflict,
-        [AccountUseCaseErrors.ConcurrencyConflictCode] = StatusCodes.Status409Conflict,
-        [AccountUseCaseErrors.PreconditionFailedCode] = StatusCodes.Status412PreconditionFailed,
-    };
-
-    /// <summary>Domain codes rewritten before reaching the client: a Removed Account looks nonexistent.</summary>
-    private static readonly Dictionary<string, (string Code, string Detail)> PublicErrorByCode = new()
-    {
-        [AccountErrorCodes.AccountRemoved] = (AccountUseCaseErrors.NotFoundCode, "The Account was not found."),
+        [AccountErrorCodes.InvalidCpf] = new(StatusCodes.Status400BadRequest),
+        [AccountErrorCodes.InvalidHolderName] = new(StatusCodes.Status400BadRequest),
+        [AccountErrorCodes.AccountRemoved] = new(StatusCodes.Status404NotFound,
+            AccountUseCaseErrors.NotFoundCode, "The Account was not found."),
+        [AccountUseCaseErrors.NotFoundCode] = new(StatusCodes.Status404NotFound),
+        [AccountUseCaseErrors.CpfAlreadyRegisteredCode] = new(StatusCodes.Status409Conflict),
+        [AccountUseCaseErrors.ConcurrencyConflictCode] = new(StatusCodes.Status409Conflict),
+        [AccountUseCaseErrors.PreconditionFailedCode] = new(StatusCodes.Status412PreconditionFailed),
     };
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        var (code, detail) = exception switch
-        {
-            DomainException e => (e.Code, e.Message),
-            UseCaseException e => (e.Code, e.Message),
-            _ => (InternalErrorCode, UnexpectedErrorDetail),
-        };
-
-        if (PublicErrorByCode.TryGetValue(code, out var publicError))
-        {
-            (code, detail) = publicError;
-        }
-
-        if (code != InternalErrorCode && !StatusByCode.ContainsKey(code))
-        {
-            // A coded error nobody mapped is a bug, not a client error: never guess 400.
-            logger.LogError("Error code {Code} has no HTTP status mapped; responding 500", code);
-            (code, detail) = (InternalErrorCode, UnexpectedErrorDetail);
-        }
-
-        var status = code == InternalErrorCode
-            ? StatusCodes.Status500InternalServerError
-            : StatusByCode[code];
+        var (status, code, detail) = Resolve(exception);
 
         if (status >= StatusCodes.Status500InternalServerError)
         {
@@ -77,4 +56,29 @@ internal sealed class CodedExceptionHandler(
             },
         });
     }
+
+    private (int Status, string Code, string Detail) Resolve(Exception exception)
+    {
+        var (code, detail) = exception switch
+        {
+            DomainException e => (e.Code, e.Message),
+            UseCaseException e => (e.Code, e.Message),
+            _ => (InternalErrorCode, UnexpectedErrorDetail),
+        };
+
+        if (ErrorsByCode.TryGetValue(code, out var error))
+        {
+            return (error.Status, error.PublicCode ?? code, error.PublicDetail ?? detail);
+        }
+
+        if (code != InternalErrorCode)
+        {
+            // A coded error nobody mapped is a bug, not a client error: never guess 400.
+            logger.LogError("Error code {Code} has no HTTP status mapped; responding 500", code);
+        }
+
+        return (StatusCodes.Status500InternalServerError, InternalErrorCode, UnexpectedErrorDetail);
+    }
+
+    private sealed record HttpError(int Status, string? PublicCode = null, string? PublicDetail = null);
 }
