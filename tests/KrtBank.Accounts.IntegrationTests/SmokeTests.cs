@@ -14,4 +14,15 @@ public class SmokeTests(KrtBankApiFactory factory)
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task Readiness_GivenPostgresRabbitMqAndRedisUp_ThenReturnsHealthy()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/health/ready", TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Be("Healthy");
+    }
 }
