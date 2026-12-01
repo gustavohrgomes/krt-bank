@@ -98,6 +98,42 @@ public sealed class AccountCacheTests : IAsyncDisposable
         loads.Should().Be(2);
     }
 
+    [Fact]
+    public async Task EvictIfStale_GivenCachedVersionOlderThanEvent_ThenNextReadLoadsAgain()
+    {
+        var account = NewAccount();
+        var loads = 0;
+        Task<AccountDetails?> Load(CancellationToken _)
+        {
+            loads++;
+            return Task.FromResult<AccountDetails?>(account);
+        }
+
+        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
+        await _cache.EvictIfStaleAsync(account.Id, account.Version + 1, Ct);
+        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
+
+        loads.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task EvictIfStale_GivenCachedVersionAtLeastEventVersion_ThenKeepsEntry()
+    {
+        var account = NewAccount();
+        var loads = 0;
+        Task<AccountDetails?> Load(CancellationToken _)
+        {
+            loads++;
+            return Task.FromResult<AccountDetails?>(account);
+        }
+
+        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
+        await _cache.EvictIfStaleAsync(account.Id, account.Version, Ct);
+        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
+
+        loads.Should().Be(1);
+    }
+
     public ValueTask DisposeAsync() => _services.DisposeAsync();
 
     private static AccountDetails NewAccount() => new(

@@ -46,4 +46,18 @@ public sealed class AccountCache(IFusionCache cache)
     /// </summary>
     public ValueTask RemoveAsync(Guid accountId, CancellationToken cancellationToken) =>
         cache.RemoveAsync(KeyFor(accountId), token: cancellationToken);
+
+    /// <summary>
+    /// Removes the cached Account only when it is older than <paramref name="version"/>. A cold read that loaded
+    /// the previous version before the change committed can write it back after <see cref="RemoveAsync"/> ran;
+    /// this second, version-aware pass evicts that stale copy and keeps an up-to-date one.
+    /// </summary>
+    public async ValueTask EvictIfStaleAsync(Guid accountId, int version, CancellationToken cancellationToken)
+    {
+        var cached = await cache.TryGetAsync<AccountDetails?>(KeyFor(accountId), token: cancellationToken);
+        if (cached.HasValue && cached.Value is { } account && account.Version < version)
+        {
+            await RemoveAsync(accountId, cancellationToken);
+        }
+    }
 }
