@@ -1,0 +1,43 @@
+using KrtBank.Accounts.Application.Accounts;
+using KrtBank.Accounts.Contracts;
+using KrtBank.Accounts.Domain.Accounts;
+using ContractStatus = KrtBank.Accounts.Contracts.AccountStatus;
+
+namespace KrtBank.Accounts.UnitTests.Application;
+
+public class AccountIntegrationEventMapperTests
+{
+    private static readonly DateTimeOffset OpenedAt = new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Map_GivenOpenedAccount_ThenReturnsAccountOpenedWithSnapshotAndMetadata()
+    {
+        var account = Account.Open(HolderName.Create("Maria da Silva"), Cpf.Create("529.982.247-25"), OpenedAt);
+
+        var events = AccountIntegrationEventMapper.Map(account);
+
+        var opened = events.Should().ContainSingle().Which.Should().BeOfType<AccountOpened>().Subject;
+        opened.Should().BeEquivalentTo(new
+        {
+            AccountId = account.Id,
+            HolderName = "Maria da Silva",
+            Cpf = "52998224725",
+            Status = ContractStatus.Active,
+            CreatedAt = OpenedAt,
+            UpdatedAt = OpenedAt,
+            OccurredAt = OpenedAt,
+            AccountVersion = 1,
+        });
+        opened.EventId.Version.Should().Be(7);
+        opened.OccurredAt.Offset.Should().Be(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public void Map_GivenAccountWithoutPendingDomainEvents_ThenReturnsNothing()
+    {
+        var account = Account.Open(HolderName.Create("Maria da Silva"), Cpf.Create("529.982.247-25"), OpenedAt);
+        account.ClearDomainEvents();
+
+        AccountIntegrationEventMapper.Map(account).Should().BeEmpty();
+    }
+}
