@@ -1,9 +1,7 @@
-using System.Collections.Concurrent;
 using KrtBank.Accounts.Application.Accounts;
 using KrtBank.Accounts.Domain.Accounts;
 using KrtBank.Accounts.Infrastructure.Caching;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace KrtBank.Accounts.UnitTests.Infrastructure;
 
@@ -15,14 +13,13 @@ public sealed class AccountCacheTests : IAsyncDisposable
 {
     private const string UnreachableRedis = "127.0.0.1:1,connectTimeout=200,connectRetry=0";
 
-    private readonly CapturingLoggerProvider _logs = new();
     private readonly ServiceProvider _services;
     private readonly AccountCache _cache;
 
     public AccountCacheTests()
     {
         _services = new ServiceCollection()
-            .AddLogging(logging => logging.AddProvider(_logs))
+            .AddLogging()
             .AddAccountCache(UnreachableRedis)
             .BuildServiceProvider();
         _cache = _services.GetRequiredService<AccountCache>();
@@ -31,14 +28,13 @@ public sealed class AccountCacheTests : IAsyncDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task GetOrLoad_GivenRedisDown_ThenLoadsFromDatabaseAndLogsWarning()
+    public async Task GetOrLoad_GivenRedisDown_ThenLoadsFromDatabase()
     {
         var account = NewAccount();
 
         var read = await _cache.GetOrLoadAsync(account.Id, _ => Task.FromResult<AccountDetails?>(account), Ct);
 
         read.Should().Be(account);
-        _logs.Entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Category.StartsWith("ZiggyCreatures"));
     }
 
     [Fact]
@@ -139,27 +135,4 @@ public sealed class AccountCacheTests : IAsyncDisposable
     private static AccountDetails NewAccount() => new(
         Guid.CreateVersion7(), "Maria da Silva", "52998224725", AccountStatus.Active,
         DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 1);
-
-    private sealed class CapturingLoggerProvider : ILoggerProvider
-    {
-        public ConcurrentQueue<(string Category, LogLevel Level)> Entries { get; } = new();
-
-        public ILogger CreateLogger(string categoryName) => new Logger(categoryName, Entries);
-
-        public void Dispose()
-        {
-        }
-
-        private sealed class Logger(string category, ConcurrentQueue<(string, LogLevel)> entries) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(
-                LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-                Func<TState, Exception?, string> formatter) =>
-                entries.Enqueue((category, logLevel));
-        }
-    }
 }

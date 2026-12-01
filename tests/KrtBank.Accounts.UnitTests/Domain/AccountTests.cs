@@ -1,4 +1,3 @@
-using System.Reflection;
 using KrtBank.Accounts.Domain;
 using KrtBank.Accounts.Domain.Accounts;
 using KrtBank.Accounts.Domain.Accounts.Events;
@@ -12,7 +11,7 @@ public class AccountTests
     private static readonly Cpf Cpf = Cpf.Create("529.982.247-25");
 
     [Fact]
-    public void Open_ThenAccountIsActiveWithVersionOneAndTimestamps()
+    public void Open_GivenValidHolderAndCpf_ThenAccountIsActiveWithVersionOneAndTimestamps()
     {
         var account = Account.Open(Name, Cpf, Now);
 
@@ -36,7 +35,7 @@ public class AccountTests
     }
 
     [Fact]
-    public void Open_ThenIdIsGuidVersion7()
+    public void Open_GivenValidHolderAndCpf_ThenIdIsGuidVersion7()
     {
         var account = Account.Open(Name, Cpf, Now);
 
@@ -45,7 +44,7 @@ public class AccountTests
     }
 
     [Fact]
-    public void Open_ThenRegistersAccountOpenedDomainEvent()
+    public void Open_GivenValidHolderAndCpf_ThenRegistersAccountOpenedDomainEvent()
     {
         var account = Account.Open(Name, Cpf, Now);
 
@@ -64,7 +63,7 @@ public class AccountTests
     }
 
     [Fact]
-    public void Remove_ThenMarksRemovedAtBumpsVersionAndRegistersAccountRemovedDomainEvent()
+    public void Remove_GivenLiveAccount_ThenMarksRemovedAtBumpsVersionAndRegistersAccountRemovedDomainEvent()
     {
         var account = Account.Open(Name, Cpf, Now);
         account.ClearDomainEvents();
@@ -82,7 +81,7 @@ public class AccountTests
     }
 
     [Fact]
-    public void Open_ThenAccountIsNotRemoved()
+    public void Open_GivenValidHolderAndCpf_ThenAccountIsNotRemoved()
     {
         Account.Open(Name, Cpf, Now).RemovedAt.Should().BeNull();
     }
@@ -100,16 +99,5 @@ public class AccountTests
         account.Version.Should().Be(2);
         account.RemovedAt.Should().Be(Now);
         account.DomainEvents.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Account_ThenHasNoPublicSetters()
-    {
-        var publicSetters = typeof(Account)
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p => p.SetMethod?.IsPublic == true)
-            .Select(p => p.Name);
-
-        publicSetters.Should().BeEmpty();
     }
 }

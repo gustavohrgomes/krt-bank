@@ -12,7 +12,7 @@ public class LayerDependencyTests
     private const string Contracts = "KrtBank.Accounts.Contracts";
 
     [Fact]
-    public void Domain_ThenDependsOnNoOtherProjectOrFramework()
+    public void Dependencies_GivenDomain_ThenNoOtherProjectOrFramework()
     {
         var result = Types.InAssembly(Load(Domain))
             .ShouldNot()
@@ -24,7 +24,7 @@ public class LayerDependencyTests
     }
 
     [Fact]
-    public void Application_ThenDoesNotDependOnInfrastructureOrApi()
+    public void Dependencies_GivenApplication_ThenNeitherInfrastructureNorApi()
     {
         var result = Types.InAssembly(Load(Application))
             .ShouldNot()
@@ -35,7 +35,7 @@ public class LayerDependencyTests
     }
 
     [Fact]
-    public void Infrastructure_ThenDoesNotDependOnApi()
+    public void Dependencies_GivenInfrastructure_ThenNotApi()
     {
         var result = Types.InAssembly(Load(Infrastructure))
             .ShouldNot()
@@ -46,7 +46,7 @@ public class LayerDependencyTests
     }
 
     [Fact]
-    public void Api_ThenDoesNotDependOnPersistence()
+    public void Dependencies_GivenApi_ThenNotPersistence()
     {
         var result = Types.InAssembly(Load(Api))
             .ShouldNot()
@@ -57,7 +57,7 @@ public class LayerDependencyTests
     }
 
     [Fact]
-    public void Contracts_ThenDependsOnNoOtherProject()
+    public void Dependencies_GivenContracts_ThenNoOtherProject()
     {
         var result = Types.InAssembly(Load(Contracts))
             .ShouldNot()

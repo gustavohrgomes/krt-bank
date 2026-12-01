@@ -68,7 +68,7 @@ public class ChangeAccountTests(KrtBankApiFactory factory)
     }
 
     [Fact]
-    public async Task DeactivateThenActivate_ThenEachReturns204WithNextETagAndPublishesItsChange()
+    public async Task Activate_GivenAccountJustDeactivated_ThenEachStepReturns204WithNextETagAndPublishesItsChange()
     {
         using var client = factory.CreateClient();
         var (id, _) = await OpenAsync(client);
@@ -160,7 +160,7 @@ public class ChangeAccountTests(KrtBankApiFactory factory)
     [InlineData("PUT", "")]
     [InlineData("POST", "/activate")]
     [InlineData("POST", "/deactivate")]
-    public async Task Change_GivenRemovedAccount_ThenReturns404WithCode(string method, string suffix)
+    public async Task ChangeHolderNameActivateOrDeactivate_GivenRemovedAccount_ThenReturns404WithCode(string method, string suffix)
     {
         using var client = factory.CreateClient();
         var (id, _) = await OpenAsync(client);
