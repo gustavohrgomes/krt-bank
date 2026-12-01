@@ -54,6 +54,55 @@ public sealed class Account : AggregateRoot
         return account;
     }
 
+    /// <summary>Renames the Holder. The same (normalized) name is not a Change: nothing happens.</summary>
+    public void ChangeHolderName(HolderName holderName, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(holderName);
+        if (holderName == HolderName)
+        {
+            return;
+        }
+
+        HolderName = holderName;
+        now = RecordChange(now);
+        Raise(new AccountHolderNameChangedDomainEvent(Id, now));
+    }
+
+    /// <summary>Activates the Account. Activating an Active Account is not a Change: nothing happens.</summary>
+    public void Activate(DateTimeOffset now)
+    {
+        if (Status == AccountStatus.Active)
+        {
+            return;
+        }
+
+        Status = AccountStatus.Active;
+        now = RecordChange(now);
+        Raise(new AccountActivatedDomainEvent(Id, now));
+    }
+
+    /// <summary>Deactivates the Account. Deactivating an Inactive Account is not a Change: nothing happens.</summary>
+    public void Deactivate(DateTimeOffset now)
+    {
+        if (Status == AccountStatus.Inactive)
+        {
+            return;
+        }
+
+        Status = AccountStatus.Inactive;
+        now = RecordChange(now);
+        Raise(new AccountDeactivatedDomainEvent(Id, now));
+    }
+
+    /// <summary>Stamps an effective Change: new <see cref="UpdatedAt"/> and next <see cref="Version"/>.</summary>
+    /// <returns>The truncated timestamp, for the domain event.</returns>
+    private DateTimeOffset RecordChange(DateTimeOffset now)
+    {
+        UpdatedAt = ToMicroseconds(now);
+        Version++;
+        return UpdatedAt;
+    }
+
     /// <summary>
     /// Timestamps keep microsecond precision (what the database stores), so the value returned
     /// at write time, the one read back and the one carried by events are identical.
