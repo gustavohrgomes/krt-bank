@@ -10,6 +10,14 @@ using Wolverine.Tracking;
 
 namespace KrtBank.Accounts.IntegrationTests;
 
+/// <summary>
+/// Concurrent <c>TrackActivity</c> sessions on the shared host time each other out, so tests that
+/// track published messages run alone.
+/// </summary>
+[CollectionDefinition(DisableParallelization = true)]
+public sealed class TrackedActivityCollection;
+
+[Collection(typeof(TrackedActivityCollection))]
 public class ChangeAccountTests(KrtBankApiFactory factory)
 {
     private const string Accounts = "/api/v1/accounts";
@@ -144,6 +152,25 @@ public class ChangeAccountTests(KrtBankApiFactory factory)
         using var client = factory.CreateClient();
 
         var response = await client.PostAsync($"{Accounts}/{Guid.CreateVersion7()}/activate", null, Ct);
+
+        await ShouldBeProblem(response, HttpStatusCode.NotFound, "account.not_found");
+    }
+
+    [Theory]
+    [InlineData("PUT", "")]
+    [InlineData("POST", "/activate")]
+    [InlineData("POST", "/deactivate")]
+    public async Task Change_GivenRemovedAccount_ThenReturns404WithCode(string method, string suffix)
+    {
+        using var client = factory.CreateClient();
+        var (id, _) = await OpenAsync(client);
+        (await client.DeleteAsync($"{Accounts}/{id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        using var request = new HttpRequestMessage(new HttpMethod(method), $"{Accounts}/{id}{suffix}")
+        {
+            Content = method == "PUT" ? JsonContent.Create(new { holderName = "Maria Souza" }) : null,
+        };
+        var response = await client.SendAsync(request, Ct);
 
         await ShouldBeProblem(response, HttpStatusCode.NotFound, "account.not_found");
     }
