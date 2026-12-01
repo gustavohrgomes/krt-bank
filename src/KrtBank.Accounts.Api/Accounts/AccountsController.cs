@@ -36,4 +36,14 @@ public sealed class AccountsController(IMessageBus bus) : ControllerBase
         Response.Headers[HeaderNames.ETag] = AccountETag.From(account.Version);
         return Ok(AccountResponse.From(account));
     }
+
+    /// <summary>Lists Accounts, newest first, with offset pagination and optional filters.</summary>
+    [HttpGet]
+    [ProducesResponseType<AccountPageResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<IActionResult> List([FromQuery] ListAccountsRequest request, CancellationToken cancellationToken)
+    {
+        var page = await bus.InvokeAsync<AccountPage>(request.ToQuery(), cancellationToken);
+        return Ok(AccountPageResponse.From(page));
+    }
 }
