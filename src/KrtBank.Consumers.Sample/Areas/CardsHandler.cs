@@ -9,14 +9,10 @@ public sealed partial class CardsHandler(IProcessedEventStore processedEvents, I
 {
     public const string Area = "cards";
 
-    public void Handle(AccountOpened accountOpened)
-    {
-        if (processedEvents.TryAccept(Area, accountOpened))
-        {
+    public void Handle(AccountOpened accountOpened) =>
+        processedEvents.TryProcess(Area, accountOpened, () =>
             LogOpened(logger, accountOpened.AccountId, accountOpened.HolderName, accountOpened.AccountVersion,
-                accountOpened.EventId);
-        }
-    }
+                accountOpened.EventId));
 
     [LoggerMessage(Level = LogLevel.Information,
         Message = "cards received AccountOpened for Account {AccountId}: offering a card to {HolderName}, v{AccountVersion} (event {EventId})")]

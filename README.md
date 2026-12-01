@@ -263,7 +263,7 @@ Todo evento carrega metadados e o snapshot completo da Conta, para que a Área n
 | Prevenção a Fraude | `fraud-prevention.account-opened`, `fraud-prevention.account-changed`, `fraud-prevention.account-removed` | os três |
 | Cartões | `cards.account-opened` | só `AccountOpened` |
 
-Os handlers só registram log estruturado. Antes de cada um, o guard `IProcessedEventStore` (em memória, por Área) descarta um `eventId` já visto e um `accountVersion` menor ou igual ao último visto para a Conta, sempre com log (`discarded duplicate ...` / `discarded stale ...`). Mensagens que falham repetidamente seguem os defaults da Wolverine: retentativas e depois a fila de dead letter no RabbitMQ.
+Os handlers só registram log estruturado. O guard `IProcessedEventStore` (em memória, por Área) envolve cada handler: descarta um `eventId` já visto e um `accountVersion` menor ou igual ao último visto para a Conta, sempre com log (`discarded duplicate ...` / `discarded stale ...`), e só registra o evento depois que o handler termina sem exceção. Mensagens que falham repetidamente seguem os defaults da Wolverine: retentativas e depois a fila de dead letter no RabbitMQ.
 
 Uma ressalva: mensagens publicadas antes da primeira subida do worker se perdem, porque as filas das Áreas ainda não existem para receber do exchange. No compose isso não acontece na prática, porque o worker sobe junto com a API.
 
@@ -299,7 +299,7 @@ O que está coberto:
 - **Domínio** (unitários, sem mocks): `Cpf` (dígitos verificadores, máscara, dígitos repetidos), `HolderName`, e `Account` (Abertura, cada Alteração, Remoção, `DomainException` numa Conta Removida, nenhum evento numa operação sem mudança, o evento certo por método e o incremento de `Version`).
 - **Application** (unitários, com `IAccountRepository` mockado): handlers de Abertura, Alteração e Remoção (eventos devolvidos como cascading messages, CPF duplicado, Conta não encontrada, `If-Match`) e o mapper domínio para integração.
 - **Cache** (unitários): Redis fora cai para o banco com log de aviso; leituras simultâneas da mesma Conta fria carregam uma vez; Conta não encontrada não é cacheada; `Remove` força nova leitura.
-- **Guard do worker** (unitários): duplicata descartada, versão antiga descartada, versão nova aceita, Áreas independentes.
+- **Guard do worker** (unitários): duplicata descartada, versão antiga descartada, versão nova aceita, Áreas independentes, retentativa aceita depois de um handler que falhou.
 - **Arquitetura** (NetArchTest): Domain sem dependências; Application sem Infrastructure/Api/EF/ASP.NET; Infrastructure sem Api; Contracts sem dependências.
 
 Não há testes unitários de controllers, de configuração do EF, de logs ou de traces: esse comportamento é coberto pela fronteira HTTP.
@@ -340,7 +340,6 @@ O CPF é dado pessoal, e ele está no payload dos eventos porque Prevenção a F
 - **Regra do nome do Titular.** Não estava fechada na spec. Ficou: espaços nas pontas removidos e espaços internos colapsados; de 2 a 150 caracteres; só letras (com acento), espaço, apóstrofo, hífen e ponto; pelo menos uma letra (`src/KrtBank.Accounts.Domain/Accounts/HolderName.cs`).
 - **`If-Match` malformado responde 412.** Ausente ou `*` não restringe nada; um valor que não é um `ETag` válido, ou uma lista de vários, nunca casa com a versão atual e responde 412.
 - **Sem instrumentação OpenTelemetry de EF Core e de StackExchange.Redis.** Os dois pacotes só existem em versão beta. Os spans do Npgsql já trazem cada SQL (o que cobre o EF Core), e os spans da FusionCache cobrem as operações no Redis (L2 e backplane). Não há `Meter` próprio: as métricas vêm de ASP.NET Core, HttpClient, runtime, Npgsql, Wolverine e FusionCache.
-- **Guard do worker marca o evento antes de o handler rodar.** Como os handlers de exemplo só registram log, isso basta. Um handler real que pode falhar precisaria marcar o `eventId` só depois do sucesso, senão uma retentativa seria descartada como duplicata.
 - **Sem durable inbox nos consumidores.** O inbox da Wolverine deduplica pelo id do envelope e exigiria um banco no worker; o guard em memória por `eventId`/`accountVersion` mostra a regra de negócio que cada Área precisa ter.
 - **Na primeira subida com banco vazio**, o EF registra um `Error` "Failed executing DbCommand ... `__ef_migrations_history`" antes de aplicar as migrações. É inofensivo: é a verificação da tabela de histórico que ainda não existe.
 
@@ -364,7 +363,7 @@ O CPF é dado pessoal, e ele está no payload dos eventos porque Prevenção a F
 - **`Idempotency-Key` no `POST` de Abertura**, para que uma retentativa do cliente depois de um timeout devolva a mesma resposta em vez de um 409.
 - **Paginação por cursor** (keyset em `createdAt`/`id`) no lugar do offset, que fica lento e instável em tabelas grandes.
 - **Política de retry com backoff exponencial** nos consumidores, ajustada por tipo de erro, antes da DLQ, além de alarmes sobre a DLQ.
-- **Store do guard de idempotência no banco da própria Área**, gravado na mesma transação que o efeito do handler (e marcando o `eventId` só depois do sucesso), no lugar do dicionário em memória.
+- **Store do guard de idempotência no banco da própria Área**, gravado na mesma transação que o efeito do handler, no lugar do dicionário em memória.
 - **`KrtBank.Accounts.Contracts` como pacote NuGet interno**, versionado com o contrato (v1, v2...), para que as Áreas consumam os tipos sem depender do repositório da API.
 - **Probe de saúde no worker** (liveness/readiness do consumidor e do RabbitMQ) para o orquestrador reiniciá-lo quando travar.
 - **AppHost do Aspire** para orquestrar o ambiente de desenvolvimento no lugar do compose, já que o `ServiceDefaults` segue a mesma convenção.

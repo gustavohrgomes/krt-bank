@@ -9,31 +9,20 @@ public sealed partial class FraudPreventionHandler(IProcessedEventStore processe
 {
     public const string Area = "fraud-prevention";
 
-    public void Handle(AccountOpened accountOpened)
-    {
-        if (processedEvents.TryAccept(Area, accountOpened))
-        {
-            LogOpened(logger, accountOpened.AccountId, accountOpened.AccountVersion, accountOpened.Cpf, accountOpened.EventId);
-        }
-    }
+    public void Handle(AccountOpened accountOpened) =>
+        processedEvents.TryProcess(Area, accountOpened, () =>
+            LogOpened(logger, accountOpened.AccountId, accountOpened.AccountVersion, accountOpened.Cpf,
+                accountOpened.EventId));
 
-    public void Handle(AccountChanged accountChanged)
-    {
-        if (processedEvents.TryAccept(Area, accountChanged))
-        {
+    public void Handle(AccountChanged accountChanged) =>
+        processedEvents.TryProcess(Area, accountChanged, () =>
             LogChanged(logger, accountChanged.AccountId, accountChanged.Change, accountChanged.Status,
-                accountChanged.AccountVersion, accountChanged.EventId);
-        }
-    }
+                accountChanged.AccountVersion, accountChanged.EventId));
 
-    public void Handle(AccountRemoved accountRemoved)
-    {
-        if (processedEvents.TryAccept(Area, accountRemoved))
-        {
+    public void Handle(AccountRemoved accountRemoved) =>
+        processedEvents.TryProcess(Area, accountRemoved, () =>
             LogRemoved(logger, accountRemoved.AccountId, accountRemoved.RemovedAt, accountRemoved.AccountVersion,
-                accountRemoved.EventId);
-        }
-    }
+                accountRemoved.EventId));
 
     [LoggerMessage(Level = LogLevel.Information,
         Message = "fraud-prevention received AccountOpened for Account {AccountId} v{AccountVersion}: screening CPF {Cpf} (event {EventId})")]

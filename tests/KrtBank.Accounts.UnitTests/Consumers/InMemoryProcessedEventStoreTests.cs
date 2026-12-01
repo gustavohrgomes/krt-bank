@@ -12,55 +12,92 @@ public class InMemoryProcessedEventStoreTests
     private readonly InMemoryProcessedEventStore _store = new(NullLogger<InMemoryProcessedEventStore>.Instance);
 
     [Fact]
-    public void TryAccept_GivenFirstEventForAccount_ThenAccepts()
+    public void TryProcess_GivenFirstEventForAccount_ThenRunsHandler()
     {
-        _store.TryAccept(FraudPrevention, Opened()).Should().BeTrue();
+        var handled = 0;
+
+        _store.TryProcess(FraudPrevention, Opened(), () => handled++).Should().BeTrue();
+
+        handled.Should().Be(1);
     }
 
     [Fact]
-    public void TryAccept_GivenRedeliveredEvent_ThenDiscardsDuplicate()
+    public void TryProcess_GivenRedeliveredEvent_ThenDiscardsDuplicate()
     {
         var opened = Opened();
-        _store.TryAccept(FraudPrevention, opened);
+        Process(opened);
+        var handled = 0;
 
-        _store.TryAccept(FraudPrevention, opened).Should().BeFalse();
+        _store.TryProcess(FraudPrevention, opened, () => handled++).Should().BeFalse();
+
+        handled.Should().Be(0);
     }
 
     [Fact]
-    public void TryAccept_GivenSameEventInAnotherArea_ThenAccepts()
+    public void TryProcess_GivenHandlerThrew_ThenRetryOfSameEventRunsHandler()
     {
         var opened = Opened();
-        _store.TryAccept(FraudPrevention, opened);
+        var failing = () => _store.TryProcess(FraudPrevention, opened, () => throw new InvalidOperationException("boom"));
+        failing.Should().Throw<InvalidOperationException>();
+        var handled = 0;
 
-        _store.TryAccept("cards", opened).Should().BeTrue();
+        _store.TryProcess(FraudPrevention, opened, () => handled++).Should().BeTrue();
+
+        handled.Should().Be(1);
+    }
+
+    [Fact]
+    public void TryProcess_GivenHandlerThrewOnNewerVersion_ThenOlderVersionIsStillAccepted()
+    {
+        Process(Changed(accountVersion: 2));
+        var failing = () => _store.TryProcess(FraudPrevention, Changed(accountVersion: 4),
+            () => throw new InvalidOperationException("boom"));
+        failing.Should().Throw<InvalidOperationException>();
+
+        _store.TryProcess(FraudPrevention, Changed(accountVersion: 3), () => { }).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TryProcess_GivenSameEventInAnotherArea_ThenRunsHandler()
+    {
+        var opened = Opened();
+        Process(opened);
+
+        _store.TryProcess("cards", opened, () => { }).Should().BeTrue();
     }
 
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
-    public void TryAccept_GivenVersionNotNewerThanLastSeen_ThenDiscardsStaleEvent(int staleVersion)
+    public void TryProcess_GivenVersionNotNewerThanLastSeen_ThenDiscardsStaleEvent(int staleVersion)
     {
-        _store.TryAccept(FraudPrevention, Changed(accountVersion: 3));
+        Process(Changed(accountVersion: 3));
+        var handled = 0;
 
-        _store.TryAccept(FraudPrevention, Changed(staleVersion)).Should().BeFalse();
+        _store.TryProcess(FraudPrevention, Changed(staleVersion), () => handled++).Should().BeFalse();
+
+        handled.Should().Be(0);
     }
 
     [Fact]
-    public void TryAccept_GivenNewerVersion_ThenAccepts()
+    public void TryProcess_GivenNewerVersion_ThenRunsHandler()
     {
-        _store.TryAccept(FraudPrevention, Opened());
-        _store.TryAccept(FraudPrevention, Changed(accountVersion: 2));
+        Process(Opened());
+        Process(Changed(accountVersion: 2));
 
-        _store.TryAccept(FraudPrevention, Changed(accountVersion: 3)).Should().BeTrue();
+        _store.TryProcess(FraudPrevention, Changed(accountVersion: 3), () => { }).Should().BeTrue();
     }
 
     [Fact]
-    public void TryAccept_GivenOlderVersionOfAnotherAccount_ThenAccepts()
+    public void TryProcess_GivenOlderVersionOfAnotherAccount_ThenRunsHandler()
     {
-        _store.TryAccept(FraudPrevention, Changed(accountVersion: 3));
+        Process(Changed(accountVersion: 3));
 
-        _store.TryAccept(FraudPrevention, Opened() with { AccountId = Guid.CreateVersion7() }).Should().BeTrue();
+        _store.TryProcess(FraudPrevention, Opened() with { AccountId = Guid.CreateVersion7() }, () => { })
+            .Should().BeTrue();
     }
+
+    private void Process(IAccountEvent accountEvent) => _store.TryProcess(FraudPrevention, accountEvent, () => { });
 
     private static AccountChanged Changed(int accountVersion) => new(
         Guid.CreateVersion7(), DateTimeOffset.UtcNow, accountVersion, AccountChange.HolderNameChanged, AccountId,

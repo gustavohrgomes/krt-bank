@@ -10,56 +10,46 @@ namespace KrtBank.Consumers.Sample.Idempotency;
 /// </summary>
 public sealed partial class InMemoryProcessedEventStore(ILogger<InMemoryProcessedEventStore> logger) : IProcessedEventStore
 {
-    private readonly ConcurrentDictionary<(string Area, Guid EventId), byte> _seenEvents = new();
-    private readonly ConcurrentDictionary<(string Area, Guid AccountId), int> _lastVersions = new();
+    private readonly ConcurrentDictionary<(string Area, Guid AccountId), AccountProgress> _progress = new();
 
-    public bool TryAccept(string area, IAccountEvent accountEvent)
+    public bool TryProcess(string area, IAccountEvent accountEvent, Action handle)
     {
         ArgumentNullException.ThrowIfNull(accountEvent);
+        ArgumentNullException.ThrowIfNull(handle);
 
+        var progress = _progress.GetOrAdd((area, accountEvent.AccountId), static _ => new AccountProgress());
         var eventType = accountEvent.GetType().Name;
 
-        if (!_seenEvents.TryAdd((area, accountEvent.EventId), 0))
+        // One lock per Area and Account: deliveries for the same Account are checked, handled and recorded as a
+        // unit, so two concurrent deliveries of the same event cannot both run the handler.
+        lock (progress)
         {
-            LogDuplicate(logger, area, eventType, accountEvent.EventId, accountEvent.AccountId);
-            return false;
-        }
-
-        if (!TryAdvanceVersion((area, accountEvent.AccountId), accountEvent.AccountVersion, out var lastVersion))
-        {
-            LogStale(logger, area, eventType, accountEvent.EventId, accountEvent.AccountId,
-                accountEvent.AccountVersion, lastVersion);
-            return false;
-        }
-
-        return true;
-    }
-
-    // Compare-and-swap so two listeners racing on the same Account never both win with older versions.
-    private bool TryAdvanceVersion((string, Guid) key, int version, out int lastVersion)
-    {
-        while (true)
-        {
-            if (!_lastVersions.TryGetValue(key, out lastVersion))
+            if (progress.SeenEvents.Contains(accountEvent.EventId))
             {
-                if (_lastVersions.TryAdd(key, version))
-                {
-                    return true;
-                }
-
-                continue;
-            }
-
-            if (version <= lastVersion)
-            {
+                LogDuplicate(logger, area, eventType, accountEvent.EventId, accountEvent.AccountId);
                 return false;
             }
 
-            if (_lastVersions.TryUpdate(key, version, lastVersion))
+            if (progress.LastVersion is { } lastVersion && accountEvent.AccountVersion <= lastVersion)
             {
-                return true;
+                LogStale(logger, area, eventType, accountEvent.EventId, accountEvent.AccountId,
+                    accountEvent.AccountVersion, lastVersion);
+                return false;
             }
+
+            handle();
+
+            progress.SeenEvents.Add(accountEvent.EventId);
+            progress.LastVersion = accountEvent.AccountVersion;
+            return true;
         }
+    }
+
+    private sealed class AccountProgress
+    {
+        public HashSet<Guid> SeenEvents { get; } = [];
+
+        public int? LastVersion { get; set; }
     }
 
     [LoggerMessage(Level = LogLevel.Information,
