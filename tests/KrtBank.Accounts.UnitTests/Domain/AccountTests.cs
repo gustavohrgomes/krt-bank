@@ -1,4 +1,5 @@
 using System.Reflection;
+using KrtBank.Accounts.Domain;
 using KrtBank.Accounts.Domain.Accounts;
 using KrtBank.Accounts.Domain.Accounts.Events;
 
@@ -59,6 +60,45 @@ public class AccountTests
 
         account.ClearDomainEvents();
 
+        account.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Remove_ThenMarksRemovedAtBumpsVersionAndRegistersAccountRemovedDomainEvent()
+    {
+        var account = Account.Open(Name, Cpf, Now);
+        account.ClearDomainEvents();
+        var later = Now.AddHours(1).AddTicks(7); // sub-microsecond ticks are dropped
+
+        account.Remove(later);
+
+        var expected = Now.AddHours(1);
+        account.RemovedAt.Should().Be(expected);
+        account.UpdatedAt.Should().Be(expected);
+        account.Version.Should().Be(2);
+        account.Status.Should().Be(AccountStatus.Active);
+        account.DomainEvents.Should().ContainSingle()
+            .Which.Should().Be(new AccountRemovedDomainEvent(account.Id, expected));
+    }
+
+    [Fact]
+    public void Open_ThenAccountIsNotRemoved()
+    {
+        Account.Open(Name, Cpf, Now).RemovedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public void Remove_GivenRemovedAccount_ThenThrowsDomainException()
+    {
+        var account = Account.Open(Name, Cpf, Now);
+        account.Remove(Now);
+        account.ClearDomainEvents();
+
+        var act = () => account.Remove(Now.AddHours(1));
+
+        act.Should().Throw<DomainException>().Which.Code.Should().Be(AccountErrorCodes.AccountRemoved);
+        account.Version.Should().Be(2);
+        account.RemovedAt.Should().Be(Now);
         account.DomainEvents.Should().BeEmpty();
     }
 
