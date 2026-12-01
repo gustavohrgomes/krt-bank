@@ -27,6 +27,37 @@ public class AccountCacheTests(KrtBankApiFactory factory)
         (await ReadAsync(client, id)).GetProperty("holderName").GetString().Should().Be("Maria da Silva");
     }
 
+    [Fact]
+    public async Task Read_GivenEarlier404_ThenThe404WasNotCached()
+    {
+        using var client = factory.CreateClient();
+        var (id, _) = await OpenAsync(client);
+        await ExecuteSqlAsync("UPDATE accounts.accounts SET removed_at = now() WHERE id = @id", id);
+        (await client.GetAsync($"{Accounts}/{id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await ExecuteSqlAsync("UPDATE accounts.accounts SET removed_at = NULL WHERE id = @id", id);
+
+        (await ReadAsync(client, id)).GetProperty("id").GetGuid().Should().Be(id);
+    }
+
+    [Fact]
+    public async Task List_GivenAccountAlreadyListed_ThenReadsTheDatabaseAgain()
+    {
+        using var client = factory.CreateClient();
+        var (id, cpf) = await OpenAsync(client);
+        (await ListHolderNameAsync(client, cpf)).Should().Be("Maria da Silva");
+
+        await ExecuteSqlAsync("UPDATE accounts.accounts SET holder_name = 'Escrito Por Fora' WHERE id = @id", id);
+
+        (await ListHolderNameAsync(client, cpf)).Should().Be("Escrito Por Fora");
+    }
+
+    private static async Task<string?> ListHolderNameAsync(HttpClient client, string cpf)
+    {
+        var page = await client.GetFromJsonAsync<JsonElement>($"{Accounts}?cpf={cpf}", Ct);
+        return page.GetProperty("items")[0].GetProperty("holderName").GetString();
+    }
+
     private async Task ExecuteSqlAsync(string sql, Guid id)
     {
         await using var connection = new NpgsqlConnection(factory.PostgresConnectionString);

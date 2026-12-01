@@ -57,6 +57,7 @@ public static class DependencyInjection
             opts.Policies.AutoApplyTransactions();
 
             opts.PublishAccountEvents(new Uri(configuration.GetConnectionString("RabbitMq")!));
+            opts.InvalidateAccountCacheOnEvents();
         });
 
         return services;

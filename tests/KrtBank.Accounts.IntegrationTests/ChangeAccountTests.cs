@@ -35,7 +35,7 @@ public class ChangeAccountTests(KrtBankApiFactory factory)
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         response.Headers.ETag!.Tag.Should().Be("\"2\"");
-        var envelope = session.Sent.Envelopes().Single(e => e.Message is AccountChanged c && c.AccountId == id);
+        var envelope = ToRabbitMq(session).Single(e => e.Message is AccountChanged c && c.AccountId == id);
         envelope.Destination!.ToString().Should().Contain(AccountEventTopology.AccountChangedExchange);
         envelope.MessageType.Should().Be("account-changed.v1");
         envelope.Message.Should().BeEquivalentTo(new
@@ -84,7 +84,7 @@ public class ChangeAccountTests(KrtBankApiFactory factory)
         deactivated.Headers.ETag!.Tag.Should().Be("\"2\"");
         activated.StatusCode.Should().Be(HttpStatusCode.NoContent);
         activated.Headers.ETag!.Tag.Should().Be("\"3\"");
-        session.Sent.MessagesOf<AccountChanged>().Where(c => c.AccountId == id)
+        ToRabbitMq(session).Select(e => e.Message).OfType<AccountChanged>().Where(c => c.AccountId == id)
             .Select(c => (c.Change, c.Status, c.AccountVersion))
             .Should().BeEquivalentTo([
                 (AccountChange.Deactivated, AccountStatus.Inactive, 2),
@@ -227,6 +227,13 @@ public class ChangeAccountTests(KrtBankApiFactory factory)
         var read = await client.GetFromJsonAsync<JsonElement>($"{Accounts}/{id}", Ct);
         read.GetProperty("status").GetString().Should().Be("Active");
     }
+
+    /// <summary>
+    /// The envelopes published to RabbitMQ. <c>AccountChanged</c> is also sent to the local
+    /// cache-invalidation queue, so <c>session.Sent</c> holds one envelope per destination.
+    /// </summary>
+    private static IEnumerable<Envelope> ToRabbitMq(ITrackedSession session) =>
+        session.Sent.Envelopes().Where(e => e.Destination?.Scheme == "rabbitmq");
 
     private async Task<ITrackedSession> TrackAsync(Func<Task> action) =>
         await factory.Services
