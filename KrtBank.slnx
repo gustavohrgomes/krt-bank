@@ -5,6 +5,7 @@
     <Project Path="src/KrtBank.Accounts.Contracts/KrtBank.Accounts.Contracts.csproj" />
     <Project Path="src/KrtBank.Accounts.Domain/KrtBank.Accounts.Domain.csproj" />
     <Project Path="src/KrtBank.Accounts.Infrastructure/KrtBank.Accounts.Infrastructure.csproj" />
+    <Project Path="src/KrtBank.Consumers.Sample/KrtBank.Consumers.Sample.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/KrtBank.Accounts.IntegrationTests/KrtBank.Accounts.IntegrationTests.csproj" />
