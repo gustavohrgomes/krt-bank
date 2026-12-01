@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\KrtBank.Accounts.Contracts\KrtBank.Accounts.Contracts.csproj" />
+    <ProjectReference Include="..\KrtBank.ServiceDefaults\KrtBank.ServiceDefaults.csproj" />
   </ItemGroup>
 
 </Project>
