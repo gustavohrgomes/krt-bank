@@ -43,5 +43,10 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         builder.Property(a => a.Version).HasColumnName("version").IsConcurrencyToken();
 
         builder.Ignore(a => a.DomainEvents);
+
+        // Logical deletion: a Removed Account is invisible to every read and to the write-side load.
+        // Only ExistsByCpf ignores this filter (a Removed Account keeps its CPF).
+        builder.Property(a => a.RemovedAt).HasColumnName("removed_at");
+        builder.HasQueryFilter(a => a.RemovedAt == null);
     }
 }

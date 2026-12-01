@@ -26,6 +26,12 @@ internal sealed class CodedExceptionHandler(
         [AccountUseCaseErrors.CpfAlreadyRegisteredCode] = StatusCodes.Status409Conflict,
     };
 
+    /// <summary>Domain codes rewritten before reaching the client: a Removed Account looks nonexistent.</summary>
+    private static readonly Dictionary<string, (string Code, string Detail)> PublicErrorByCode = new()
+    {
+        [AccountErrorCodes.AccountRemoved] = (AccountUseCaseErrors.NotFoundCode, "The Account was not found."),
+    };
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var translated = PersistenceExceptionTranslator.Translate(exception) ?? exception;
@@ -36,6 +42,11 @@ internal sealed class CodedExceptionHandler(
             UseCaseException e => (e.Code, e.Message),
             _ => (InternalErrorCode, "An unexpected error occurred."),
         };
+
+        if (PublicErrorByCode.TryGetValue(code, out var publicError))
+        {
+            (code, detail) = publicError;
+        }
 
         var status = code == InternalErrorCode
             ? StatusCodes.Status500InternalServerError
