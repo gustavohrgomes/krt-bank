@@ -27,6 +27,8 @@ public sealed class KrtBankApiFactory : WebApplicationFactory<Program>, IAsyncLi
     private readonly RedisContainer _redis = new RedisBuilder("redis:8-alpine")
         .Build();
 
+    private readonly Lock _clientsGate = new();
+
     /// <summary>For tests that bind their own queue to an exchange, as a consumer would.</summary>
     public string RabbitMqConnectionString => _rabbitMq.GetConnectionString();
 
@@ -43,6 +45,19 @@ public sealed class KrtBankApiFactory : WebApplicationFactory<Program>, IAsyncLi
         // Boot the host once, here. Lazily, parallel tests' first CreateClient() calls race and
         // build several hosts, whose concurrent startup migrations collide (42701/42P07).
         StartServer();
+    }
+
+    /// <summary>
+    /// Thread-safe <see cref="WebApplicationFactory{TEntryPoint}.CreateClient()"/>. The base class records every
+    /// client in a plain <c>List&lt;HttpClient&gt;</c>; parallel tests adding to it at once could leave a null slot,
+    /// which <see cref="DisposeAsync"/> then dereferences (the intermittent NullReferenceException at teardown).
+    /// </summary>
+    public new HttpClient CreateClient()
+    {
+        lock (_clientsGate)
+        {
+            return base.CreateClient();
+        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
