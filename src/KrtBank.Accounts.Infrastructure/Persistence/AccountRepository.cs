@@ -14,4 +14,7 @@ public sealed class AccountRepository(AccountsDbContext db) : IAccountRepository
         db.Accounts.AnyAsync(a => a.Cpf == cpf, cancellationToken);
 
     public void Add(Account account) => db.Accounts.Add(account);
+
+    public Task<Account?> GetByIdAsync(Guid accountId, CancellationToken cancellationToken) =>
+        db.Accounts.FirstOrDefaultAsync(a => a.Id == accountId, cancellationToken);
 }

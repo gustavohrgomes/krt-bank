@@ -10,4 +10,7 @@ public interface IAccountRepository
     Task<bool> ExistsByCpfAsync(Cpf cpf, CancellationToken cancellationToken);
 
     void Add(Account account);
+
+    /// <summary>The tracked Account, or null when it does not exist. Changes on it are committed by the transaction.</summary>
+    Task<Account?> GetByIdAsync(Guid accountId, CancellationToken cancellationToken);
 }
