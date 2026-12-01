@@ -31,6 +31,73 @@ public class ListAccountsTests(KrtBankApiFactory factory)
         item.GetProperty("status").GetString().Should().Be("Active");
     }
 
+    [Fact]
+    public async Task List_GivenStatusFilter_ThenReturnsOnlyAccountsWithThatStatus()
+    {
+        using var client = factory.CreateClient();
+        var cpf = CpfGenerator.Next();
+        await Open(client, cpf);
+
+        var active = await ReadPage(client, $"{Accounts}?status=Active&pageSize=100");
+        var inactiveWithCpf = await ReadPage(client, $"{Accounts}?status=Inactive&cpf={cpf}");
+        var activeWithCpf = await ReadPage(client, $"{Accounts}?status=Active&cpf={cpf}");
+
+        active.GetProperty("items").EnumerateArray()
+            .Should().NotBeEmpty()
+            .And.OnlyContain(i => i.GetProperty("status").GetString() == "Active");
+        inactiveWithCpf.GetProperty("totalCount").GetInt32().Should().Be(0);
+        inactiveWithCpf.GetProperty("items").GetArrayLength().Should().Be(0);
+        activeWithCpf.GetProperty("totalCount").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task List_GivenUnknownCpf_ThenReturnsNoItems()
+    {
+        using var client = factory.CreateClient();
+
+        var body = await ReadPage(client, $"{Accounts}?cpf={CpfGenerator.Next()}");
+
+        body.GetProperty("totalCount").GetInt32().Should().Be(0);
+        body.GetProperty("items").GetArrayLength().Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("pageSize=101", "pageSize")]
+    [InlineData("pageSize=0", "pageSize")]
+    [InlineData("page=0", "page")]
+    [InlineData("status=Removed", "status")]
+    public async Task List_GivenOutOfRangeQuery_ThenReturns400ValidationProblem(string query, string field)
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync($"{Accounts}?{query}", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        problem.GetProperty("errors").EnumerateObject().Select(e => e.Name)
+            .Should().Contain(name => name.Equals(field, StringComparison.OrdinalIgnoreCase));
+        problem.TryGetProperty("traceId", out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task List_GivenInvalidCpf_ThenReturns400WithCode()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync($"{Accounts}?cpf=111.111.111-11", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        problem.GetProperty("code").GetString().Should().Be("account.invalid_cpf");
+    }
+
+    private static async Task<JsonElement> ReadPage(HttpClient client, string url)
+    {
+        var response = await client.GetAsync(url, Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+    }
+
     private static async Task<Guid> Open(HttpClient client, string cpf)
     {
         var response = await client.PostAsJsonAsync(Accounts, new { holderName = "Maria da Silva", cpf }, Ct);
