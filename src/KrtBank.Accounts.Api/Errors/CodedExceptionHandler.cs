@@ -2,7 +2,6 @@ using KrtBank.Accounts.Application;
 using KrtBank.Accounts.Application.Accounts;
 using KrtBank.Accounts.Domain;
 using KrtBank.Accounts.Domain.Accounts;
-using KrtBank.Accounts.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -36,9 +35,7 @@ internal sealed class CodedExceptionHandler(
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        var translated = PersistenceExceptionTranslator.Translate(exception) ?? exception;
-
-        var (code, detail) = translated switch
+        var (code, detail) = exception switch
         {
             DomainException e => (e.Code, e.Message),
             UseCaseException e => (e.Code, e.Message),

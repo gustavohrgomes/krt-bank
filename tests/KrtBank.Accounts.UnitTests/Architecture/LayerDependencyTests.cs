@@ -46,6 +46,17 @@ public class LayerDependencyTests
     }
 
     [Fact]
+    public void Api_ThenDoesNotDependOnPersistence()
+    {
+        var result = Types.InAssembly(Load(Api))
+            .ShouldNot()
+            .HaveDependencyOnAny($"{Infrastructure}.Persistence", "Microsoft.EntityFrameworkCore", "Npgsql")
+            .GetResult();
+
+        result.IsSuccessful.Should().BeTrue(Describe(result));
+    }
+
+    [Fact]
     public void Contracts_ThenDependsOnNoOtherProject()
     {
         var result = Types.InAssembly(Load(Contracts))

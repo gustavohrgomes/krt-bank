@@ -1,3 +1,4 @@
+using KrtBank.Accounts.Application;
 using KrtBank.Accounts.Application.Accounts;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -6,13 +7,13 @@ namespace KrtBank.Accounts.Infrastructure.Persistence;
 
 /// <summary>
 /// Turns database failures that carry business meaning into the Application's coded errors,
-/// so the HTTP layer maps them like any other. Extension point for other constraints and
+/// so the HTTP layer maps them like any other. Applied by <see cref="AccountsDbContext.SaveChangesAsync(bool, CancellationToken)"/>. Extension point for other constraints and
 /// for <see cref="DbUpdateConcurrencyException"/> (<c>account.concurrency_conflict</c>).
 /// </summary>
-public static class PersistenceExceptionTranslator
+internal static class PersistenceExceptionTranslator
 {
     /// <summary>The translated exception, or null when <paramref name="exception"/> has no business meaning.</summary>
-    public static Exception? Translate(Exception exception) =>
+    public static UseCaseException? Translate(Exception exception) =>
         exception switch
         {
             DbUpdateException { InnerException: PostgresException
