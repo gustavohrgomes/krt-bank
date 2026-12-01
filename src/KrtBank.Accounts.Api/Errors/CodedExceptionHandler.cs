@@ -16,6 +16,7 @@ internal sealed class CodedExceptionHandler(
     ILogger<CodedExceptionHandler> logger) : IExceptionHandler
 {
     public const string InternalErrorCode = "internal_error";
+    private const string UnexpectedErrorDetail = "An unexpected error occurred.";
 
     private static readonly Dictionary<string, int> StatusByCode = new()
     {
@@ -39,7 +40,7 @@ internal sealed class CodedExceptionHandler(
         {
             DomainException e => (e.Code, e.Message),
             UseCaseException e => (e.Code, e.Message),
-            _ => (InternalErrorCode, "An unexpected error occurred."),
+            _ => (InternalErrorCode, UnexpectedErrorDetail),
         };
 
         if (PublicErrorByCode.TryGetValue(code, out var publicError))
@@ -47,9 +48,16 @@ internal sealed class CodedExceptionHandler(
             (code, detail) = publicError;
         }
 
+        if (code != InternalErrorCode && !StatusByCode.ContainsKey(code))
+        {
+            // A coded error nobody mapped is a bug, not a client error: never guess 400.
+            logger.LogError("Error code {Code} has no HTTP status mapped; responding 500", code);
+            (code, detail) = (InternalErrorCode, UnexpectedErrorDetail);
+        }
+
         var status = code == InternalErrorCode
             ? StatusCodes.Status500InternalServerError
-            : StatusByCode.GetValueOrDefault(code, StatusCodes.Status400BadRequest);
+            : StatusByCode[code];
 
         if (status >= StatusCodes.Status500InternalServerError)
         {
