@@ -1,5 +1,6 @@
 using KrtBank.Accounts.Application;
 using KrtBank.Accounts.Application.Accounts;
+using AccountOpened = KrtBank.Accounts.Contracts.AccountOpened;
 using KrtBank.Accounts.Domain;
 using KrtBank.Accounts.Domain.Accounts;
 using KrtBank.Accounts.Domain.Accounts.Events;
@@ -18,7 +19,7 @@ public class OpenAccountHandlerTests
     [Fact]
     public async Task Handle_GivenNewCpf_ThenAddsActiveAccountAndReturnsItsDetails()
     {
-        var details = await OpenAccountHandler.Handle(new OpenAccount("Maria da Silva", "529.982.247-25"), _accounts, _clock, Ct);
+        var (details, _) = await OpenAccountHandler.Handle(new OpenAccount("Maria da Silva", "529.982.247-25"), _accounts, _clock, Ct);
 
         details.Should().BeEquivalentTo(new
         {
@@ -33,6 +34,18 @@ public class OpenAccountHandlerTests
             a.Id == details.Id
             && a.Cpf == Cpf.Create("52998224725")
             && a.DomainEvents.OfType<AccountOpenedDomainEvent>().Count() == 1));
+    }
+
+    [Fact]
+    public async Task Handle_GivenNewCpf_ThenReturnsAccountOpenedToCascade()
+    {
+        var (details, events) = await OpenAccountHandler.Handle(new OpenAccount("Maria da Silva", "529.982.247-25"), _accounts, _clock, Ct);
+
+        var opened = events.Should().ContainSingle().Which.Should().BeOfType<AccountOpened>().Subject;
+        opened.AccountId.Should().Be(details.Id);
+        opened.Cpf.Should().Be("52998224725");
+        opened.AccountVersion.Should().Be(1);
+        opened.OccurredAt.Should().Be(Now);
     }
 
     [Fact]

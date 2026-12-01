@@ -1,3 +1,4 @@
+using KrtBank.Accounts.Contracts;
 using KrtBank.Accounts.Domain.Accounts;
 
 namespace KrtBank.Accounts.Application.Accounts;
@@ -10,9 +11,10 @@ public static class OpenAccountHandler
     /// <remarks>
     /// The duplicate check is the friendly path; a concurrent Opening with the same CPF is caught
     /// by the unique index and translated to the same error by Infrastructure.
-    /// The Account keeps its domain events so the transaction can turn them into integration events.
+    /// The integration events are cascading messages: Wolverine stores them in the outbox
+    /// in the same transaction as the Account, then publishes them.
     /// </remarks>
-    public static async Task<AccountDetails> Handle(
+    public static async Task<(AccountDetails Details, IReadOnlyList<IAccountEvent> Events)> Handle(
         OpenAccount command,
         IAccountRepository accounts,
         TimeProvider clock,
@@ -29,6 +31,6 @@ public static class OpenAccountHandler
         var account = Account.Open(holderName, cpf, clock.GetUtcNow());
         accounts.Add(account);
 
-        return AccountDetails.From(account);
+        return (AccountDetails.From(account), AccountIntegrationEventMapper.Map(account));
     }
 }
