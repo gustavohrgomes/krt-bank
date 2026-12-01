@@ -39,6 +39,10 @@ public sealed class KrtBankApiFactory : WebApplicationFactory<Program>, IAsyncLi
             _postgres.StartAsync(),
             _rabbitMq.StartAsync(),
             _redis.StartAsync());
+
+        // Boot the host once, here. Lazily, parallel tests' first CreateClient() calls race and
+        // build several hosts, whose concurrent startup migrations collide (42701/42P07).
+        StartServer();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

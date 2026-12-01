@@ -42,6 +42,9 @@ public sealed class Account : AggregateRoot
 
     public int Version { get; private set; }
 
+    /// <summary>When the Account was removed (logical deletion); null while it is alive. Irreversible.</summary>
+    public DateTimeOffset? RemovedAt { get; private set; }
+
     /// <summary>Opens a new Account for the Holder. It is born Active.</summary>
     public static Account Open(HolderName holderName, Cpf cpf, DateTimeOffset now)
     {
@@ -101,6 +104,30 @@ public sealed class Account : AggregateRoot
         UpdatedAt = ToMicroseconds(now);
         Version++;
         return UpdatedAt;
+    }
+
+    /// <summary>
+    /// Removes the Account (logical deletion): the record is kept with <see cref="RemovedAt"/>.
+    /// Removal is separate from <see cref="Status"/> and cannot be undone.
+    /// </summary>
+    public void Remove(DateTimeOffset now)
+    {
+        EnsureNotRemoved();
+
+        now = ToMicroseconds(now);
+        RemovedAt = now;
+        UpdatedAt = now;
+        Version++;
+        Raise(new AccountRemovedDomainEvent(Id, now));
+    }
+
+    /// <summary>Guard for every operation: a Removed Account cannot change any more.</summary>
+    private void EnsureNotRemoved()
+    {
+        if (RemovedAt is not null)
+        {
+            throw new DomainException(AccountErrorCodes.AccountRemoved, $"Account '{Id}' was removed.");
+        }
     }
 
     /// <summary>

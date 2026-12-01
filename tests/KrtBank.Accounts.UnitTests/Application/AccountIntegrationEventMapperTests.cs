@@ -33,6 +33,32 @@ public class AccountIntegrationEventMapperTests
     }
 
     [Fact]
+    public void Map_GivenRemovedAccount_ThenReturnsAccountRemovedWithRemovedAtSnapshotAndMetadata()
+    {
+        var removedAt = OpenedAt.AddHours(2);
+        var account = Account.Open(HolderName.Create("Maria da Silva"), Cpf.Create("529.982.247-25"), OpenedAt);
+        account.ClearDomainEvents();
+        account.Remove(removedAt);
+
+        var events = AccountIntegrationEventMapper.Map(account);
+
+        var removed = events.Should().ContainSingle().Which.Should().BeOfType<AccountRemoved>().Subject;
+        removed.Should().BeEquivalentTo(new
+        {
+            AccountId = account.Id,
+            HolderName = "Maria da Silva",
+            Cpf = "52998224725",
+            Status = ContractStatus.Active,
+            CreatedAt = OpenedAt,
+            UpdatedAt = removedAt,
+            RemovedAt = removedAt,
+            OccurredAt = removedAt,
+            AccountVersion = 2,
+        });
+        removed.EventId.Version.Should().Be(7);
+    }
+
+    [Fact]
     public void Map_GivenAccountWithoutPendingDomainEvents_ThenReturnsNothing()
     {
         var account = Account.Open(HolderName.Create("Maria da Silva"), Cpf.Create("529.982.247-25"), OpenedAt);

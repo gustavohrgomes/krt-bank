@@ -88,4 +88,14 @@ public sealed class AccountsController(IMessageBus bus) : ControllerBase
     }
 
     private int? ExpectedVersion() => AccountETag.ExpectedVersion(Request.GetTypedHeaders().IfMatch);
+
+    /// <summary>Removes an Account (logical deletion, irreversible). It then answers 404 everywhere.</summary>
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<IActionResult> Remove(Guid id, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync(new RemoveAccount(id), cancellationToken);
+        return NoContent();
+    }
 }

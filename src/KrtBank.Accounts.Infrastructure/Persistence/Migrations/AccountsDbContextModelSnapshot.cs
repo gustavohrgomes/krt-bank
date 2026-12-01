@@ -46,6 +46,10 @@ namespace KrtBank.Accounts.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("holder_name");
 
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
