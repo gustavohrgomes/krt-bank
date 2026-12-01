@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using KrtBank.Accounts.Domain.Accounts;
 
 namespace KrtBank.Accounts.Application.Accounts;
@@ -12,7 +13,8 @@ public sealed record AccountDetails(
     DateTimeOffset UpdatedAt,
     int Version)
 {
-    public static AccountDetails From(Account account) => new(
+    /// <summary>The one projection from the aggregate: EF Core translates it to SQL, <see cref="From"/> runs it in memory.</summary>
+    public static readonly Expression<Func<Account, AccountDetails>> Projection = account => new AccountDetails(
         account.Id,
         account.HolderName.Value,
         account.Cpf.Value,
@@ -20,4 +22,12 @@ public sealed record AccountDetails(
         account.CreatedAt,
         account.UpdatedAt,
         account.Version);
+
+    private static readonly Func<Account, AccountDetails> CompiledProjection = Projection.Compile();
+
+    public static AccountDetails From(Account account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        return CompiledProjection(account);
+    }
 }

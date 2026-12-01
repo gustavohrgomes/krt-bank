@@ -25,51 +25,51 @@ public static class AccountIntegrationEventMapper
         return [.. account.DomainEvents.Select(domainEvent => ToIntegrationEvent(account, domainEvent))];
     }
 
-    private static IAccountEvent ToIntegrationEvent(Account account, IDomainEvent domainEvent) => domainEvent switch
+    private static IAccountEvent ToIntegrationEvent(Account account, IDomainEvent domainEvent)
     {
-        AccountOpenedDomainEvent opened => new AccountOpened(
-            NewEventId(opened),
-            opened.OccurredAt,
-            account.Version,
-            account.Id,
-            account.HolderName.Value,
-            account.Cpf.Value,
-            ToContract(account.Status),
-            account.CreatedAt,
-            account.UpdatedAt),
-        AccountHolderNameChangedDomainEvent changed => Changed(account, changed, AccountChange.HolderNameChanged),
-        AccountActivatedDomainEvent activated => Changed(account, activated, AccountChange.Activated),
-        AccountDeactivatedDomainEvent deactivated => Changed(account, deactivated, AccountChange.Deactivated),
-        AccountRemovedDomainEvent removed => new AccountRemoved(
-            NewEventId(removed),
-            removed.OccurredAt,
-            account.Version,
-            removed.OccurredAt,
-            account.Id,
-            account.HolderName.Value,
-            account.Cpf.Value,
-            ToContract(account.Status),
-            account.CreatedAt,
-            account.UpdatedAt),
-        _ => throw new NotSupportedException(
-            $"Domain event {domainEvent.GetType().Name} has no integration event mapping."),
-    };
+        var eventId = NewEventId(domainEvent);
+        var occurredAt = domainEvent.OccurredAt;
+        var snapshot = AccountSnapshot.Of(account);
 
-    /// <summary>Holder name changed, activated and deactivated collapse into one <see cref="AccountChanged"/>.</summary>
-    private static AccountChanged Changed(Account account, IDomainEvent domainEvent, AccountChange change) => new(
-        NewEventId(domainEvent),
-        domainEvent.OccurredAt,
-        account.Version,
-        change,
-        account.Id,
-        account.HolderName.Value,
-        account.Cpf.Value,
-        ToContract(account.Status),
-        account.CreatedAt,
-        account.UpdatedAt);
+        return domainEvent switch
+        {
+            AccountOpenedDomainEvent => new AccountOpened(
+                eventId, occurredAt, account.Version, snapshot.AccountId, snapshot.HolderName, snapshot.Cpf,
+                snapshot.Status, snapshot.CreatedAt, snapshot.UpdatedAt),
+            AccountHolderNameChangedDomainEvent => ToAccountChanged(AccountChange.HolderNameChanged),
+            AccountActivatedDomainEvent => ToAccountChanged(AccountChange.Activated),
+            AccountDeactivatedDomainEvent => ToAccountChanged(AccountChange.Deactivated),
+            AccountRemovedDomainEvent => new AccountRemoved(
+                eventId, occurredAt, account.Version, occurredAt, snapshot.AccountId, snapshot.HolderName,
+                snapshot.Cpf, snapshot.Status, snapshot.CreatedAt, snapshot.UpdatedAt),
+            _ => throw new NotSupportedException(
+                $"Domain event {domainEvent.GetType().Name} has no integration event mapping."),
+        };
 
+        // Holder name changed, activated and deactivated collapse into one AccountChanged, told apart by its Change.
+        AccountChanged ToAccountChanged(AccountChange change) => new(
+            eventId, occurredAt, account.Version, change, snapshot.AccountId, snapshot.HolderName, snapshot.Cpf,
+            snapshot.Status, snapshot.CreatedAt, snapshot.UpdatedAt);
+    }
     private static Guid NewEventId(IDomainEvent domainEvent) => Guid.CreateVersion7(domainEvent.OccurredAt);
 
+    /// <summary>The Account state every integration event carries, in contract types.</summary>
+    private sealed record AccountSnapshot(
+        Guid AccountId,
+        string HolderName,
+        string Cpf,
+        ContractStatus Status,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset UpdatedAt)
+    {
+        public static AccountSnapshot Of(Account account) => new(
+            account.Id,
+            account.HolderName.Value,
+            account.Cpf.Value,
+            ToContract(account.Status),
+            account.CreatedAt,
+            account.UpdatedAt);
+    }
     private static ContractStatus ToContract(DomainStatus status) => status switch
     {
         DomainStatus.Active => ContractStatus.Active,

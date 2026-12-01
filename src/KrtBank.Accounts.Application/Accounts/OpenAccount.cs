@@ -31,6 +31,6 @@ public static class OpenAccountHandler
         var account = Account.Open(holderName, cpf, clock.GetUtcNow());
         accounts.Add(account);
 
-        return (AccountDetails.From(account), AccountIntegrationEventMapper.Map(account));
+        return AccountCommandResult.DetailsAndEvents(account);
     }
 }

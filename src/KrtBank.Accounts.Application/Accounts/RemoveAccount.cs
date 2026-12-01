@@ -18,8 +18,7 @@ public static class RemoveAccountHandler
         TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var account = await accounts.GetByIdAsync(command.AccountId, cancellationToken)
-            ?? throw AccountUseCaseErrors.NotFound(command.AccountId);
+        var account = await accounts.GetExistingAsync(command.AccountId, cancellationToken);
 
         account.Remove(clock.GetUtcNow());
 

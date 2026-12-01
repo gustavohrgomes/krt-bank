@@ -30,11 +30,11 @@ public static class ChangeHolderNameHandler
         CancellationToken cancellationToken)
     {
         var holderName = Domain.Accounts.HolderName.Create(command.HolderName);
-        var account = await AccountChangeSteps.LoadAsync(accounts, command.AccountId, command.ExpectedVersion, cancellationToken);
+        var account = await accounts.GetExistingAtVersionAsync(command.AccountId, command.ExpectedVersion, cancellationToken);
 
         account.ChangeHolderName(holderName, clock.GetUtcNow());
 
-        return AccountChangeSteps.Result(account);
+        return AccountCommandResult.DetailsAndEvents(account);
     }
 }
 
@@ -46,11 +46,11 @@ public static class ActivateAccountHandler
         TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var account = await AccountChangeSteps.LoadAsync(accounts, command.AccountId, command.ExpectedVersion, cancellationToken);
+        var account = await accounts.GetExistingAtVersionAsync(command.AccountId, command.ExpectedVersion, cancellationToken);
 
         account.Activate(clock.GetUtcNow());
 
-        return AccountChangeSteps.Result(account);
+        return AccountCommandResult.DetailsAndEvents(account);
     }
 }
 
@@ -62,35 +62,10 @@ public static class DeactivateAccountHandler
         TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var account = await AccountChangeSteps.LoadAsync(accounts, command.AccountId, command.ExpectedVersion, cancellationToken);
+        var account = await accounts.GetExistingAtVersionAsync(command.AccountId, command.ExpectedVersion, cancellationToken);
 
         account.Deactivate(clock.GetUtcNow());
 
-        return AccountChangeSteps.Result(account);
+        return AccountCommandResult.DetailsAndEvents(account);
     }
-}
-
-/// <summary>Steps shared by the Change handlers.</summary>
-internal static class AccountChangeSteps
-{
-    /// <summary>Loads the Account and checks the <c>If-Match</c> precondition before any change.</summary>
-    public static async Task<Account> LoadAsync(
-        IAccountRepository accounts,
-        Guid accountId,
-        int? expectedVersion,
-        CancellationToken cancellationToken)
-    {
-        var account = await accounts.GetByIdAsync(accountId, cancellationToken)
-            ?? throw AccountUseCaseErrors.NotFound(accountId);
-
-        if (expectedVersion is { } expected && expected != account.Version)
-        {
-            throw AccountUseCaseErrors.PreconditionFailed(accountId, expected, account.Version);
-        }
-
-        return account;
-    }
-
-    public static (AccountDetails, IReadOnlyList<IAccountEvent>) Result(Account account) =>
-        (AccountDetails.From(account), AccountIntegrationEventMapper.Map(account));
 }

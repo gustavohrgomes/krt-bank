@@ -117,10 +117,8 @@ public sealed class Account : AggregateRoot
     {
         EnsureNotRemoved();
 
-        now = ToMicroseconds(now);
+        now = RecordChange(now);
         RemovedAt = now;
-        UpdatedAt = now;
-        Version++;
         Raise(new AccountRemovedDomainEvent(Id, now));
     }
 
