@@ -37,9 +37,25 @@ public static class AccountIntegrationEventMapper
             ToContract(account.Status),
             account.CreatedAt,
             account.UpdatedAt),
+        AccountHolderNameChangedDomainEvent changed => Changed(account, changed, AccountChange.HolderNameChanged),
+        AccountActivatedDomainEvent activated => Changed(account, activated, AccountChange.Activated),
+        AccountDeactivatedDomainEvent deactivated => Changed(account, deactivated, AccountChange.Deactivated),
         _ => throw new NotSupportedException(
             $"Domain event {domainEvent.GetType().Name} has no integration event mapping."),
     };
+
+    /// <summary>Holder name changed, activated and deactivated collapse into one <see cref="AccountChanged"/>.</summary>
+    private static AccountChanged Changed(Account account, IDomainEvent domainEvent, AccountChange change) => new(
+        NewEventId(domainEvent),
+        domainEvent.OccurredAt,
+        account.Version,
+        change,
+        account.Id,
+        account.HolderName.Value,
+        account.Cpf.Value,
+        ToContract(account.Status),
+        account.CreatedAt,
+        account.UpdatedAt);
 
     private static Guid NewEventId(IDomainEvent domainEvent) => Guid.CreateVersion7(domainEvent.OccurredAt);
 
