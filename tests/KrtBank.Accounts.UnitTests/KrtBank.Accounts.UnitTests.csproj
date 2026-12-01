@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\KrtBank.Accounts.Contracts\KrtBank.Accounts.Contracts.csproj" />
     <ProjectReference Include="..\..\src\KrtBank.Accounts.Infrastructure\KrtBank.Accounts.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\KrtBank.Accounts.Api\KrtBank.Accounts.Api.csproj" />
+    <ProjectReference Include="..\..\src\KrtBank.Consumers.Sample\KrtBank.Consumers.Sample.csproj" />
   </ItemGroup>
 
   <ItemGroup>
