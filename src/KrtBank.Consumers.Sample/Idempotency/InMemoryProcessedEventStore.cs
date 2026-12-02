@@ -30,7 +30,10 @@ public sealed partial class InMemoryProcessedEventStore(ILogger<InMemoryProcesse
                 return false;
             }
 
-            if (progress.LastVersion is { } lastVersion && accountEvent.AccountVersion <= lastVersion)
+            // AccountOpened is never stale: it is a one-off fact (screening, card offer), not a snapshot that a newer
+            // version supersedes. Each event type travels on its own queue, so the opening can arrive after a change.
+            if (accountEvent is not AccountOpened
+                && progress.LastVersion is { } lastVersion && accountEvent.AccountVersion <= lastVersion)
             {
                 LogStale(logger, area, eventType, accountEvent.EventId, accountEvent.AccountId,
                     accountEvent.AccountVersion, lastVersion);
@@ -40,7 +43,7 @@ public sealed partial class InMemoryProcessedEventStore(ILogger<InMemoryProcesse
             handle();
 
             progress.SeenEvents.Add(accountEvent.EventId);
-            progress.LastVersion = accountEvent.AccountVersion;
+            progress.LastVersion = Math.Max(progress.LastVersion ?? 0, accountEvent.AccountVersion);
             return true;
         }
     }

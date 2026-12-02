@@ -5,7 +5,9 @@ namespace KrtBank.Consumers.Sample.Idempotency;
 /// <summary>
 /// Guards a consumer Area against at-least-once delivery: an event is handled at most once per Area
 /// (by <see cref="IAccountEvent.EventId"/>) and only if it is newer than the last one handled for the Account
-/// (by <see cref="IAccountEvent.AccountVersion"/>). Each Area keeps its own view, so the same event can be
+/// (by <see cref="IAccountEvent.AccountVersion"/>). <see cref="AccountOpened"/> is the exception to the version
+/// check: there is no ordering across event types, so it may arrive after a change and must still be handled.
+/// Each Area keeps its own view, so the same event can be
 /// handled once by Fraud Prevention and once by Cards.
 /// </summary>
 public interface IProcessedEventStore

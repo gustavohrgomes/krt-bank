@@ -254,7 +254,7 @@ Todo evento carrega metadados e o snapshot completo da Conta, para que a Área n
 - **`eventId`** (Guid v7): estável entre reentregas; é a chave de idempotência.
 - **`accountVersion`**: a versão da Conta depois da mudança; serve para descartar eventos antigos que cheguem fora de ordem.
 - **`occurredAt`**: quando o fato aconteceu no domínio, não quando foi publicado.
-- **Garantia:** entrega at-least-once, possivelmente fora de ordem. Todo consumidor deve ser idempotente por `eventId` e descartar `accountVersion` menor ou igual ao último que já viu.
+- **Garantia:** entrega at-least-once, possivelmente fora de ordem. Todo consumidor deve ser idempotente por `eventId` e descartar `accountVersion` menor ou igual ao último que já viu. A exceção é o `AccountOpened`: cada tipo de evento tem sua própria exchange, então não há ordem entre tipos, e a abertura pode chegar depois de uma alteração. Ela é um fato único (triagem, oferta de cartão) e nunca deve ser descartada como antiga, só como duplicada.
 - **Topologia:** a API declara só os exchanges. Cada Área declara as próprias filas e as liga ao exchange (fanout), então uma Área nova não exige mudança na API. A identidade no fio vem de `AccountEventTopology` (`src/KrtBank.Accounts.Contracts`), não do nome da classe .NET.
 - **Versionamento:** dentro da v1 só entram mudanças aditivas. Uma quebra vira um tipo v2 publicado num exchange novo, em paralelo, e cada Área migra no seu ritmo.
 
@@ -265,7 +265,7 @@ Todo evento carrega metadados e o snapshot completo da Conta, para que a Área n
 | Prevenção a Fraude | `fraud-prevention.account-opened`, `fraud-prevention.account-changed`, `fraud-prevention.account-removed` | os três |
 | Cartões | `cards.account-opened` | só `AccountOpened` |
 
-Os handlers só registram log estruturado. O guard `IProcessedEventStore` (em memória, por Área) envolve cada handler: descarta um `eventId` já visto e um `accountVersion` menor ou igual ao último visto para a Conta, sempre com log (`discarded duplicate ...` / `discarded stale ...`), e só registra o evento depois que o handler termina sem exceção. Mensagens que falham repetidamente seguem os defaults da Wolverine: retentativas e depois a fila de dead letter no RabbitMQ.
+Os handlers só registram log estruturado. O guard `IProcessedEventStore` (em memória, por Área) envolve cada handler: descarta um `eventId` já visto e um `accountVersion` menor ou igual ao último visto para a Conta (exceto `AccountOpened`, que só é descartado se duplicado), sempre com log (`discarded duplicate ...` / `discarded stale ...`), e só registra o evento depois que o handler termina sem exceção. Mensagens que falham repetidamente seguem os defaults da Wolverine: retentativas e depois a fila de dead letter no RabbitMQ.
 
 Uma ressalva: mensagens publicadas antes da primeira subida do worker se perdem, porque as filas das Áreas ainda não existem para receber do exchange. No compose isso não acontece na prática, porque o worker sobe junto com a API.
 

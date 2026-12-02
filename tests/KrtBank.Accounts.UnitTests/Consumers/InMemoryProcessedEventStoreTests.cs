@@ -89,6 +89,40 @@ public class InMemoryProcessedEventStoreTests
     }
 
     [Fact]
+    public void TryProcess_GivenOpenedArrivesAfterChange_ThenStillRunsHandler()
+    {
+        // Each event type has its own queue: the opening can be delivered after a quick rename.
+        Process(Changed(accountVersion: 2));
+        var handled = 0;
+
+        _store.TryProcess(FraudPrevention, Opened(), () => handled++).Should().BeTrue();
+
+        handled.Should().Be(1);
+    }
+
+    [Fact]
+    public void TryProcess_GivenLateOpened_ThenOlderChangeIsStillStale()
+    {
+        Process(Changed(accountVersion: 3));
+        Process(Opened());
+
+        _store.TryProcess(FraudPrevention, Changed(accountVersion: 2), () => { }).Should().BeFalse();
+    }
+
+    [Fact]
+    public void TryProcess_GivenRedeliveredLateOpened_ThenDiscardsDuplicate()
+    {
+        var opened = Opened();
+        Process(Changed(accountVersion: 2));
+        Process(opened);
+        var handled = 0;
+
+        _store.TryProcess(FraudPrevention, opened, () => handled++).Should().BeFalse();
+
+        handled.Should().Be(0);
+    }
+
+    [Fact]
     public void TryProcess_GivenOlderVersionOfAnotherAccount_ThenRunsHandler()
     {
         Process(Changed(accountVersion: 3));
