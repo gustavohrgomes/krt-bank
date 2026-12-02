@@ -174,7 +174,7 @@ As setas apontam para a dependência. O Domain não depende de nenhum outro proj
 | Remover | `DELETE /api/v1/accounts/{id}` | — | 204 |
 
 - O corpo da Conta é `{ id, holderName, cpf, status, createdAt, updatedAt }`, com o CPF só com dígitos e o Status como `"Active"`/`"Inactive"`. A Conta nasce Ativa; o CPF aceita entrada com ou sem máscara e é imutável.
-- A listagem é ordenada por `createdAt` desc (Id como desempate), com `pageSize` padrão 20 e máximo 100. O filtro `cpf` devolve 0 ou 1 item.
+- A listagem é ordenada por `createdAt` desc (Id como desempate), com `pageSize` padrão 20 e máximo 100. Uma `page` além da última (até `int.MaxValue`) devolve `items` vazio com o `totalCount`. O filtro `cpf` devolve 0 ou 1 item.
 - Uma Alteração que não muda nada (ativar uma Conta Ativa, repetir o mesmo nome) responde 204 com o mesmo `ETag` e não publica evento.
 - A Remoção é lógica e irreversível: o registro fica com `removed_at` para auditoria, e a Conta passa a responder 404 em todas as rotas e some da listagem.
 

@@ -55,6 +55,27 @@ public class ListAccountsPaginationTests(KrtBankApiFactory factory)
         body.GetProperty("totalCount").GetInt32().Should().BeGreaterThanOrEqualTo(1);
     }
 
+    [Theory]
+    [InlineData(int.MaxValue, 20)]
+    [InlineData(107374184, 20)] // (page - 1) * pageSize in int overflows to a negative offset
+    [InlineData(42949674, 100)] // (page - 1) * pageSize in int wraps around to offset 4
+    public async Task List_GivenPageWhoseOffsetExceedsInt_ThenReturnsNoItemsAndTheTotal(int page, int pageSize)
+    {
+        using var client = factory.CreateClient();
+        // More Accounts than the wrapped offset (4), so a wrap would surface real Accounts.
+        for (var i = 0; i < 5; i++)
+        {
+            await Open(client, CpfGenerator.Next());
+        }
+
+        var body = await ReadPage(client, $"{Accounts}?page={page}&pageSize={pageSize}");
+
+        body.GetProperty("items").GetArrayLength().Should().Be(0);
+        body.GetProperty("page").GetInt32().Should().Be(page);
+        body.GetProperty("pageSize").GetInt32().Should().Be(pageSize);
+        body.GetProperty("totalCount").GetInt32().Should().BeGreaterThanOrEqualTo(1);
+    }
+
     private static IEnumerable<Guid> Ids(JsonElement page) =>
         page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetGuid()).ToList();
 
