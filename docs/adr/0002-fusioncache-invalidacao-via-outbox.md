@@ -14,6 +14,8 @@ A correção do cache **não depende do TTL**. Quando uma Conta é alterada ou r
 ## Consequences
 
 - Há uma janela de milissegundos entre o commit e a remoção da entrada, na qual uma leitura pode devolver a versão anterior.
+- Uma leitura fria que carregou a versão anterior antes do commit pode gravá-la de volta depois do `Remove`. Para fechar essa corrida, cada invalidação agenda na mesma fila durável uma segunda verificação (`RecheckAccountCache`, 5 s depois) que remove a entrada se a versão em cache ainda for menor que o `accountVersion` do evento. Uma cópia obsoleta dura, no pior caso, cerca de 5 s, e não 24h.
 - O fail-safe fica ligado (janela de ~2h): com o banco fora, uma entrada vencida por TTL é servida. A invalidação usa sempre `Remove` (nunca `Expire`), para que uma Conta alterada ou removida nunca volte pelo fail-safe.
-- Falha do Redis é *fail-open*: a leitura cai para o banco e gera um log de aviso.
+- Falha do Redis é *fail-open* na leitura: ela cai para o banco e gera um log de aviso.
+- Na invalidação, falha do Redis é *estrita*: a remoção (e o recheck) relança a exceção do L2/backplane em vez de deixá-la na fila de *auto-recovery* da FusionCache, que é só em memória e se perde num restart. A fila durável tenta de novo com backoff (primeiro em memória, depois agendado na caixa de entrada durável, a cada 1 min sem limite) e nunca manda para a dead letter por causa do Redis. Uma mensagem confirmada significa que o Redis não tem mais a cópia obsoleta.
 - Fora do escopo: cache negativo (404 não é cacheado), cache da listagem, eager refresh e soft/hard timeouts. O HTTP caching (`Cache-Control`/`ETag`) nas Áreas consumidoras fica só como menção no README.

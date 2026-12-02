@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Only for Wolverine's handler attributes ([NonTransactional] on the read handlers). -->
+  <ItemGroup>
+    <PackageReference Include="WolverineFx" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\KrtBank.Accounts.Domain\KrtBank.Accounts.Domain.csproj" />
+    <ProjectReference Include="..\KrtBank.Accounts.Contracts\KrtBank.Accounts.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- XML docs feed the OpenAPI document (summaries and <example> values). Not every member needs one. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="KrtBank.Accounts.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\KrtBank.Accounts.Application\KrtBank.Accounts.Application.csproj" />
+    <ProjectReference Include="..\KrtBank.Accounts.Infrastructure\KrtBank.Accounts.Infrastructure.csproj" />
+    <ProjectReference Include="..\KrtBank.ServiceDefaults\KrtBank.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

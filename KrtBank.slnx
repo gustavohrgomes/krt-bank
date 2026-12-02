@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/KrtBank.Accounts.Api/KrtBank.Accounts.Api.csproj" />
+    <Project Path="src/KrtBank.Accounts.Application/KrtBank.Accounts.Application.csproj" />
+    <Project Path="src/KrtBank.Accounts.Contracts/KrtBank.Accounts.Contracts.csproj" />
+    <Project Path="src/KrtBank.Accounts.Domain/KrtBank.Accounts.Domain.csproj" />
+    <Project Path="src/KrtBank.Accounts.Infrastructure/KrtBank.Accounts.Infrastructure.csproj" />
+    <Project Path="src/KrtBank.Consumers.Sample/KrtBank.Consumers.Sample.csproj" />
+    <Project Path="src/KrtBank.ServiceDefaults/KrtBank.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/KrtBank.Accounts.IntegrationTests/KrtBank.Accounts.IntegrationTests.csproj" />
+    <Project Path="tests/KrtBank.Accounts.UnitTests/KrtBank.Accounts.UnitTests.csproj" />
+  </Folder>
+</Solution>
