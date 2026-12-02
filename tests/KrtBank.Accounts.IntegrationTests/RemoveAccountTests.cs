@@ -52,6 +52,24 @@ public class RemoveAccountTests(KrtBankApiFactory factory)
     }
 
     [Fact]
+    public async Task Remove_GivenStaleIfMatch_ThenReturns412AndKeepsTheAccount()
+    {
+        using var client = factory.CreateClient();
+        var accountId = await OpenAsync(client, CpfGenerator.Next());
+        (await client.PutAsJsonAsync($"{Accounts}/{accountId}", new { holderName = "Maria Souza" }, Ct))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        using var stale = new HttpRequestMessage(HttpMethod.Delete, $"{Accounts}/{accountId}");
+        stale.Headers.IfMatch.ParseAdd("\"1\"");
+        await ShouldBeProblem(await client.SendAsync(stale, Ct), HttpStatusCode.PreconditionFailed, "account.precondition_failed");
+        (await client.GetAsync($"{Accounts}/{accountId}", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var current = new HttpRequestMessage(HttpMethod.Delete, $"{Accounts}/{accountId}");
+        current.Headers.IfMatch.ParseAdd("\"2\"");
+        (await client.SendAsync(current, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task List_GivenRemovedAccount_ThenItIsNotListed()
     {
         using var client = factory.CreateClient();

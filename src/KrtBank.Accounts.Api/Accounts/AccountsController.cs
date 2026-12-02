@@ -90,12 +90,15 @@ public sealed class AccountsController(IMessageBus bus) : ControllerBase
     private int? ExpectedVersion() => AccountETag.ExpectedVersion(Request.GetTypedHeaders().IfMatch);
 
     /// <summary>Removes an Account (logical deletion, irreversible). It then answers 404 everywhere.</summary>
+    /// <remarks>Optional <c>If-Match: "{version}"</c>: a different version is a 412.</remarks>
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status412PreconditionFailed, "application/problem+json")]
     public async Task<IActionResult> Remove(Guid id, CancellationToken cancellationToken)
     {
-        await bus.InvokeAsync(new RemoveAccount(id), cancellationToken);
+        await bus.InvokeAsync(new RemoveAccount(id, ExpectedVersion()), cancellationToken);
         return NoContent();
     }
 }

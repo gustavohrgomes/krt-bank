@@ -3,8 +3,11 @@ using KrtBank.Accounts.Domain.Accounts;
 
 namespace KrtBank.Accounts.Application.Accounts;
 
-/// <summary>Removes an Account (logical deletion, irreversible).</summary>
-public sealed record RemoveAccount(Guid AccountId);
+/// <summary>
+/// Removes an Account (logical deletion, irreversible). <paramref name="ExpectedVersion"/> comes from
+/// <c>If-Match</c>; null means "any version".
+/// </summary>
+public sealed record RemoveAccount(Guid AccountId, int? ExpectedVersion = null);
 
 public static class RemoveAccountHandler
 {
@@ -18,7 +21,7 @@ public static class RemoveAccountHandler
         TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var account = await accounts.GetExistingAsync(command.AccountId, cancellationToken);
+        var account = await accounts.GetExistingAtVersionAsync(command.AccountId, command.ExpectedVersion, cancellationToken);
 
         account.Remove(clock.GetUtcNow());
 

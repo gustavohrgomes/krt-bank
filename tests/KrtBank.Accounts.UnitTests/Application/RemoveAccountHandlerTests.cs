@@ -43,6 +43,20 @@ public class RemoveAccountHandlerTests
         (await act.Should().ThrowAsync<UseCaseException>()).Which.Code.Should().Be("account.not_found");
     }
 
+    [Fact]
+    public async Task Handle_GivenDivergentExpectedVersion_ThenThrowsPreconditionFailedAndRemovesNothing()
+    {
+        var account = Account.Open(HolderName.Create("Maria da Silva"), Cpf.Create("529.982.247-25"), OpenedAt);
+        account.ClearDomainEvents();
+        _accounts.GetByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(account);
+
+        var act = () => RemoveAccountHandler.Handle(new RemoveAccount(account.Id, ExpectedVersion: 7), _accounts, _clock, Ct);
+
+        (await act.Should().ThrowAsync<UseCaseException>()).Which.Code.Should().Be("account.precondition_failed");
+        account.RemovedAt.Should().BeNull();
+        account.DomainEvents.Should().BeEmpty();
+    }
+
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
