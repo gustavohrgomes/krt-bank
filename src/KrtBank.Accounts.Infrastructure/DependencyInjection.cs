@@ -53,6 +53,8 @@ public static class DependencyInjection
             opts.AutoBuildMessageStorageOnStartup = AutoCreate.CreateOrUpdate;
 
             // Handlers whose dependencies reach AccountsDbContext get SaveChangesAsync after they return.
+            // Opt-out, not opt-in: a new command is transactional by default, and the read handlers carry
+            // [NonTransactional] so a cache hit never touches the database (HandlerTransactionTests).
             opts.UseEntityFrameworkCoreTransactions();
             opts.Policies.AutoApplyTransactions();
 

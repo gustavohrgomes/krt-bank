@@ -1,4 +1,5 @@
 using KrtBank.Accounts.Domain.Accounts;
+using Wolverine.Attributes;
 
 namespace KrtBank.Accounts.Application.Accounts;
 
@@ -14,6 +15,8 @@ public sealed record AccountListFilter(AccountStatus? Status, Cpf? Cpf);
 /// <summary>One page of the listing. <see cref="TotalCount"/> counts every match, not just this page.</summary>
 public sealed record AccountPage(IReadOnlyList<AccountDetails> Items, int Page, int PageSize, int TotalCount);
 
+/// <remarks><c>[NonTransactional]</c>: a read-only query needs no transaction (see <see cref="GetAccountHandler"/>).</remarks>
+[NonTransactional]
 public static class ListAccountsHandler
 {
     /// <remarks>Not cached: only the read by Id goes through the cache (ADR 0002).</remarks>

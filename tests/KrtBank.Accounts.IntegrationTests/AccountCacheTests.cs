@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using KrtBank.Accounts.IntegrationTests.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Wolverine;
 
 namespace KrtBank.Accounts.IntegrationTests;
 
@@ -26,6 +29,36 @@ public class AccountCacheTests(KrtBankApiFactory factory)
 
         (await ReadAsync(client, id)).GetProperty("holderName").GetString().Should().Be("Maria da Silva");
     }
+
+    /// <summary>
+    /// README promise: with the database down, a cached Account is still served. A second API instance shares
+    /// Redis (L2) with the main one but points at a database that refuses connections, so it can only answer
+    /// from the cache. It fails with 500 if the read handler opens a database transaction.
+    /// </summary>
+    [Fact]
+    public async Task Read_GivenAccountCachedAndDatabaseUnreachable_ThenServesTheCachedCopy()
+    {
+        using var client = factory.CreateClient();
+        var (id, _) = await OpenAsync(client);
+        await ReadAsync(client, id); // loads it into L1 + L2 (Redis)
+
+        await using var databaseDown = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:Postgres", UnreachablePostgres);
+            builder.UseSetting("Database:ApplyMigrationsOnStartup", "false");
+            builder.ConfigureServices(services => services
+                .DisableAllWolverineMessagePersistence()
+                .DisableAllExternalWolverineTransports());
+        });
+        using var databaseDownClient = databaseDown.CreateClient();
+
+        (await ReadAsync(databaseDownClient, id)).GetProperty("holderName").GetString().Should().Be("Maria da Silva");
+        (await ReadAsync(databaseDownClient, id)).GetProperty("id").GetGuid().Should().Be(id); // now from its own L1
+    }
+
+    /// <summary>Nothing listens on port 1: every connection attempt is refused at once.</summary>
+    private const string UnreachablePostgres =
+        "Host=127.0.0.1;Port=1;Database=krtbank;Username=krtbank;Password=krtbank;Timeout=2";
 
     [Fact]
     public async Task Read_GivenEarlier404_ThenThe404WasNotCached()
