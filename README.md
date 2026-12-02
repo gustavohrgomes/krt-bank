@@ -6,7 +6,7 @@ API REST de Onboarding do banco KRT para gerenciar o ciclo de vida das Contas do
 
 Stack: .NET 10, ASP.NET Core MVC, PostgreSQL (EF Core), Wolverine 6 (mediator, Outbox e RabbitMQ), FusionCache (memória + Redis), Serilog e OpenTelemetry com Aspire Dashboard.
 
-O enunciado original está em [`Teste-BTG.md`](Teste-BTG.md). As decisões estruturais estão nas ADRs: [0001 (Wolverine + Outbox + RabbitMQ)](docs/adr/0001-wolverine-outbox-rabbitmq.md) e [0002 (FusionCache + invalidação via Outbox)](docs/adr/0002-fusioncache-invalidacao-via-outbox.md).
+O enunciado original está em [`Teste-BTG.md`](Teste-BTG.md). As decisões estruturais estão nas ADRs: [0001 (Wolverine + Outbox + RabbitMQ)](docs/adr/0001-wolverine-outbox-rabbitmq.md), [0002 (FusionCache + invalidação via Outbox)](docs/adr/0002-fusioncache-invalidacao-via-outbox.md) e [0003 (ordem dos eventos tratada no consumidor)](docs/adr/0003-ordem-dos-eventos-no-consumidor.md).
 
 ## Sumário
 
@@ -254,7 +254,7 @@ Todo evento carrega metadados e o snapshot completo da Conta, para que a Área n
 - **`eventId`** (Guid v7): estável entre reentregas; é a chave de idempotência.
 - **`accountVersion`**: a versão da Conta depois da mudança; serve para descartar eventos antigos que cheguem fora de ordem.
 - **`occurredAt`**: quando o fato aconteceu no domínio, não quando foi publicado.
-- **Garantia:** entrega at-least-once, possivelmente fora de ordem. Todo consumidor deve ser idempotente por `eventId` e descartar `accountVersion` menor ou igual ao último que já viu. A exceção é o `AccountOpened`: cada tipo de evento tem sua própria exchange, então não há ordem entre tipos, e a abertura pode chegar depois de uma alteração. Ela é um fato único (triagem, oferta de cartão) e nunca deve ser descartada como antiga, só como duplicada.
+- **Garantia:** entrega at-least-once, possivelmente fora de ordem. Todo consumidor deve ser idempotente por `eventId` e descartar `accountVersion` menor ou igual ao último que já viu. A exceção é o `AccountOpened`: cada tipo de evento tem sua própria exchange, então não há ordem entre tipos, e a abertura pode chegar depois de uma alteração. Ela é um fato único (triagem, oferta de cartão) e nunca deve ser descartada como antiga, só como duplicada. Decisão completa: [ADR 0003](docs/adr/0003-ordem-dos-eventos-no-consumidor.md).
 - **Topologia:** a API declara só os exchanges. Cada Área declara as próprias filas e as liga ao exchange (fanout), então uma Área nova não exige mudança na API. A identidade no fio vem de `AccountEventTopology` (`src/KrtBank.Accounts.Contracts`), não do nome da classe .NET.
 - **Versionamento:** dentro da v1 só entram mudanças aditivas. Uma quebra vira um tipo v2 publicado num exchange novo, em paralelo, e cada Área migra no seu ritmo.
 
