@@ -11,7 +11,8 @@ public sealed partial class FraudPreventionHandler(IProcessedEventStore processe
 
     public void Handle(AccountOpened accountOpened) =>
         processedEvents.TryProcess(Area, accountOpened, () =>
-            LogOpened(logger, accountOpened.AccountId, accountOpened.AccountVersion, accountOpened.Cpf,
+            LogOpened(logger, accountOpened.AccountId, accountOpened.AccountVersion,
+                PersonalDataRedaction.RedactCpf(accountOpened.Cpf),
                 accountOpened.EventId));
 
     public void Handle(AccountChanged accountChanged) =>
@@ -25,16 +26,16 @@ public sealed partial class FraudPreventionHandler(IProcessedEventStore processe
                 accountRemoved.EventId));
 
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "fraud-prevention received AccountOpened for Account {AccountId} v{AccountVersion}: screening CPF {Cpf} (event {EventId})")]
-    private static partial void LogOpened(ILogger logger, Guid accountId, int accountVersion, string cpf, Guid eventId);
+        Message = "fraud-prevention received AccountOpened for Account {AccountId} v{AccountVersion}: screening CPF {RedactedCpf} (event {IntegrationEventId})")]
+    private static partial void LogOpened(ILogger logger, Guid accountId, int accountVersion, string redactedCpf, Guid integrationEventId);
 
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "fraud-prevention received AccountChanged ({Change}) for Account {AccountId}, now {Status}, v{AccountVersion} (event {EventId})")]
+        Message = "fraud-prevention received AccountChanged ({Change}) for Account {AccountId}, now {Status}, v{AccountVersion} (event {IntegrationEventId})")]
     private static partial void LogChanged(ILogger logger, Guid accountId, AccountChange change, AccountStatus status,
-        int accountVersion, Guid eventId);
+        int accountVersion, Guid integrationEventId);
 
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "fraud-prevention received AccountRemoved for Account {AccountId} at {RemovedAt}, v{AccountVersion} (event {EventId})")]
+        Message = "fraud-prevention received AccountRemoved for Account {AccountId} at {RemovedAt}, v{AccountVersion} (event {IntegrationEventId})")]
     private static partial void LogRemoved(ILogger logger, Guid accountId, DateTimeOffset removedAt, int accountVersion,
-        Guid eventId);
+        Guid integrationEventId);
 }

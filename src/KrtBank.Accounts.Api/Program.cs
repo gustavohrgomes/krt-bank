@@ -26,6 +26,7 @@ try
     builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx =>
         ctx.ProblemDetails.Extensions.TryAdd("traceId", Activity.Current?.Id ?? ctx.HttpContext.TraceIdentifier));
     builder.Services.AddExceptionHandler<CodedExceptionHandler>();
+    builder.Services.AddSingleton<Serilog.Core.ILogEventFilter, ExpectedErrorLogFilter>();
 
     builder.Services.AddOpenApi();
 

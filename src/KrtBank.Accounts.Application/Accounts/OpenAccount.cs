@@ -1,10 +1,19 @@
+using System.Text;
 using KrtBank.Accounts.Contracts;
 using KrtBank.Accounts.Domain.Accounts;
 
 namespace KrtBank.Accounts.Application.Accounts;
 
 /// <summary>Opens an Account for a Holder. The CPF may come with or without mask.</summary>
-public sealed record OpenAccount(string HolderName, string Cpf);
+public sealed record OpenAccount(string HolderName, string Cpf)
+{
+    /// <summary>Wolverine logs a failed command with <c>ToString()</c>: keep the Holder's data out of it.</summary>
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.AppendRedactedHolder(HolderName, Cpf);
+        return true;
+    }
+}
 
 public static class OpenAccountHandler
 {

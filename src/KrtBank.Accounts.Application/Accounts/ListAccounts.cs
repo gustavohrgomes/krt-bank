@@ -1,3 +1,4 @@
+using System.Text;
 using KrtBank.Accounts.Domain.Accounts;
 using Wolverine.Attributes;
 
@@ -7,7 +8,16 @@ namespace KrtBank.Accounts.Application.Accounts;
 /// Lists Accounts with offset pagination, newest first. <paramref name="Page"/> is 1-based;
 /// the HTTP layer guarantees the paging bounds. The CPF may come with or without mask.
 /// </summary>
-public sealed record ListAccounts(int Page, int PageSize, AccountStatus? Status = null, string? Cpf = null);
+public sealed record ListAccounts(int Page, int PageSize, AccountStatus? Status = null, string? Cpf = null)
+{
+    /// <summary>Wolverine logs a failed query with <c>ToString()</c>: keep the CPF filter out of it.</summary>
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append($"Page = {Page}, PageSize = {PageSize}, Status = {Status}, Cpf = ")
+            .Append(Contracts.PersonalDataRedaction.RedactCpf(Cpf));
+        return true;
+    }
+}
 
 /// <summary>Optional filters of the listing. Null means "do not filter".</summary>
 public sealed record AccountListFilter(AccountStatus? Status, Cpf? Cpf);

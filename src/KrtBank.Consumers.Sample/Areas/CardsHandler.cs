@@ -11,10 +11,10 @@ public sealed partial class CardsHandler(IProcessedEventStore processedEvents, I
 
     public void Handle(AccountOpened accountOpened) =>
         processedEvents.TryProcess(Area, accountOpened, () =>
-            LogOpened(logger, accountOpened.AccountId, accountOpened.HolderName, accountOpened.AccountVersion,
+            LogOpened(logger, accountOpened.AccountId, accountOpened.AccountVersion,
                 accountOpened.EventId));
 
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "cards received AccountOpened for Account {AccountId}: offering a card to {HolderName}, v{AccountVersion} (event {EventId})")]
-    private static partial void LogOpened(ILogger logger, Guid accountId, string holderName, int accountVersion, Guid eventId);
+        Message = "cards received AccountOpened for Account {AccountId}: offering a card to its Holder, v{AccountVersion} (event {IntegrationEventId})")]
+    private static partial void LogOpened(ILogger logger, Guid accountId, int accountVersion, Guid integrationEventId);
 }

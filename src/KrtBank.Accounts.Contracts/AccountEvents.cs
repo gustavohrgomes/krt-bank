@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace KrtBank.Accounts.Contracts;
 
 /// <summary>An Account was opened. Published to <see cref="AccountEventTopology.AccountOpenedExchange"/>.</summary>
@@ -10,7 +12,16 @@ public sealed record AccountOpened(
     string Cpf,
     AccountStatus Status,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt) : IAccountEvent;
+    DateTimeOffset UpdatedAt) : IAccountEvent
+{
+    /// <summary>Keeps the Holder's personal data out of logs (see <see cref="PersonalDataRedaction"/>).</summary>
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append($"EventId = {EventId}, AccountId = {AccountId}, AccountVersion = {AccountVersion}, Status = {Status}, ")
+            .AppendRedactedHolder(HolderName, Cpf);
+        return true;
+    }
+}
 
 /// <summary>
 /// An Account changed: Holder name, activation or deactivation, told apart by <see cref="Change"/>.
@@ -26,7 +37,16 @@ public sealed record AccountChanged(
     string Cpf,
     AccountStatus Status,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt) : IAccountEvent;
+    DateTimeOffset UpdatedAt) : IAccountEvent
+{
+    /// <summary>Keeps the Holder's personal data out of logs (see <see cref="PersonalDataRedaction"/>).</summary>
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append($"EventId = {EventId}, AccountId = {AccountId}, AccountVersion = {AccountVersion}, Change = {Change}, Status = {Status}, ")
+            .AppendRedactedHolder(HolderName, Cpf);
+        return true;
+    }
+}
 
 /// <summary>An Account was removed (irreversible). Published to <see cref="AccountEventTopology.AccountRemovedExchange"/>.</summary>
 public sealed record AccountRemoved(
@@ -39,4 +59,13 @@ public sealed record AccountRemoved(
     string Cpf,
     AccountStatus Status,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt) : IAccountEvent;
+    DateTimeOffset UpdatedAt) : IAccountEvent
+{
+    /// <summary>Keeps the Holder's personal data out of logs (see <see cref="PersonalDataRedaction"/>).</summary>
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append($"EventId = {EventId}, AccountId = {AccountId}, AccountVersion = {AccountVersion}, RemovedAt = {RemovedAt:O}, Status = {Status}, ")
+            .AppendRedactedHolder(HolderName, Cpf);
+        return true;
+    }
+}

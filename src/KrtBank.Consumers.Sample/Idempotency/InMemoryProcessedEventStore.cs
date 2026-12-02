@@ -53,11 +53,11 @@ public sealed partial class InMemoryProcessedEventStore(ILogger<InMemoryProcesse
     }
 
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "{Area} discarded duplicate {EventType} {EventId} for Account {AccountId}")]
-    private static partial void LogDuplicate(ILogger logger, string area, string eventType, Guid eventId, Guid accountId);
+        Message = "{Area} discarded duplicate {EventType} {IntegrationEventId} for Account {AccountId}")]
+    private static partial void LogDuplicate(ILogger logger, string area, string eventType, Guid integrationEventId, Guid accountId);
 
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "{Area} discarded stale {EventType} {EventId} for Account {AccountId}: version {AccountVersion} <= last seen {LastSeenVersion}")]
-    private static partial void LogStale(ILogger logger, string area, string eventType, Guid eventId, Guid accountId,
+        Message = "{Area} discarded stale {EventType} {IntegrationEventId} for Account {AccountId}: version {AccountVersion} <= last seen {LastSeenVersion}")]
+    private static partial void LogStale(ILogger logger, string area, string eventType, Guid integrationEventId, Guid accountId,
         int accountVersion, int lastSeenVersion);
 }
