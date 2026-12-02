@@ -7,7 +7,8 @@ namespace KrtBank.Accounts.UnitTests.Infrastructure;
 
 /// <summary>
 /// The cache as the API registers it (<see cref="AccountCaching.AddAccountCache"/>), pointed at a Redis
-/// nobody listens on: every L2 call fails, which is exactly the "Redis down" case.
+/// nobody listens on: every L2 call fails, which is exactly the "Redis down" case. Reads fail open; evictions
+/// fail loudly, because only Redis confirming them makes them safe to acknowledge.
 /// </summary>
 public sealed class AccountCacheTests : IAsyncDisposable
 {
@@ -76,58 +77,24 @@ public sealed class AccountCacheTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Remove_GivenCachedAccount_ThenNextReadLoadsAgain()
+    public async Task Remove_GivenRedisDown_ThenThrowsSoTheEvictionIsRetried()
     {
-        var account = NewAccount();
-        var loads = 0;
-        Task<AccountDetails?> Load(CancellationToken _)
-        {
-            loads++;
-            return Task.FromResult<AccountDetails?>(account);
-        }
+        var remove = () => _cache.RemoveAsync(Guid.CreateVersion7(), Ct).AsTask();
 
-        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
-        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
-        await _cache.RemoveAsync(account.Id, Ct);
-        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
-
-        loads.Should().Be(2);
+        (await remove.Should().ThrowAsync<Exception>())
+            .Which.Should().Match<Exception>(e => AccountCacheInvalidationHandler.IsRedisUnavailable(e));
     }
 
     [Fact]
-    public async Task EvictIfStale_GivenCachedVersionOlderThanEvent_ThenNextReadLoadsAgain()
+    public async Task EvictIfStale_GivenRedisDown_ThenThrowsSoTheRecheckIsRetried()
     {
         var account = NewAccount();
-        var loads = 0;
-        Task<AccountDetails?> Load(CancellationToken _)
-        {
-            loads++;
-            return Task.FromResult<AccountDetails?>(account);
-        }
+        await _cache.GetOrLoadAsync(account.Id, _ => Task.FromResult<AccountDetails?>(account), Ct);
 
-        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
-        await _cache.EvictIfStaleAsync(account.Id, account.Version + 1, Ct);
-        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
+        var evict = () => _cache.EvictIfStaleAsync(account.Id, account.Version, Ct).AsTask();
 
-        loads.Should().Be(2);
-    }
-
-    [Fact]
-    public async Task EvictIfStale_GivenCachedVersionAtLeastEventVersion_ThenKeepsEntry()
-    {
-        var account = NewAccount();
-        var loads = 0;
-        Task<AccountDetails?> Load(CancellationToken _)
-        {
-            loads++;
-            return Task.FromResult<AccountDetails?>(account);
-        }
-
-        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
-        await _cache.EvictIfStaleAsync(account.Id, account.Version, Ct);
-        await _cache.GetOrLoadAsync(account.Id, Load, Ct);
-
-        loads.Should().Be(1);
+        (await evict.Should().ThrowAsync<Exception>())
+            .Which.Should().Match<Exception>(e => AccountCacheInvalidationHandler.IsRedisUnavailable(e));
     }
 
     public ValueTask DisposeAsync() => _services.DisposeAsync();
