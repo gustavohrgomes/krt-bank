@@ -11,7 +11,7 @@ namespace KrtBank.Accounts.IntegrationTests.Infrastructure;
 /// Shared by every test in the assembly (see <see cref="AssemblyFixture"/>), so the
 /// containers start once per test run.
 /// </summary>
-public sealed class KrtBankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class KrtBankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("krtbank")
@@ -28,6 +28,12 @@ public sealed class KrtBankApiFactory : WebApplicationFactory<Program>, IAsyncLi
         .Build();
 
     private readonly Lock _clientsGate = new();
+
+    /// <summary>For tests that take a dependency down under the running API (see <c>OutageApiFactory</c>).</summary>
+    protected Task StopRabbitMqContainerAsync(CancellationToken ct) => _rabbitMq.StopAsync(ct);
+
+    /// <inheritdoc cref="StopRabbitMqContainerAsync"/>
+    protected Task StopPostgresContainerAsync(CancellationToken ct) => _postgres.StopAsync(ct);
 
     /// <summary>For tests that bind their own queue to an exchange, as a consumer would.</summary>
     public string RabbitMqConnectionString => _rabbitMq.GetConnectionString();

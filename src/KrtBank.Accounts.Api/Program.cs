@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using KrtBank.Accounts.Api.Errors;
 using KrtBank.Accounts.Infrastructure;
 using KrtBank.ServiceDefaults;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -12,7 +13,9 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
-    builder.AddServiceDefaults();
+    // Broker down is Degraded, not Unhealthy: events wait in the durable outbox and writes keep working,
+    // so pulling the replica out of the load balancer would only turn a delay into an outage.
+    builder.AddServiceDefaults(messageBrokerFailureStatus: HealthStatus.Degraded);
     builder.Services.AddInfrastructure(builder.Configuration);
 
     builder.Services

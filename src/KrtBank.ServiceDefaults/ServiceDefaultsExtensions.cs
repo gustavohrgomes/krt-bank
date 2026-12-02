@@ -30,8 +30,8 @@ public static class ServiceDefaultsExtensions
     public const string LivenessPath = "/health/live";
     public const string ReadinessPath = "/health/ready";
 
-    private const string LiveTag = "live";
-    private const string ReadyTag = "ready";
+    public const string LiveTag = "live";
+    public const string ReadyTag = "ready";
 
     /// <summary>
     /// Shared by the OTel SDK (traces, metrics) and the Serilog OTLP sink (logs): with different resource
@@ -50,12 +50,18 @@ public static class ServiceDefaultsExtensions
             .WriteTo.Console()
             .CreateBootstrapLogger();
 
-    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
+    /// <param name="builder">The host builder.</param>
+    /// <param name="messageBrokerFailureStatus">
+    /// What the <c>rabbitmq</c> readiness check reports when the broker is unreachable. Required, so each host
+    /// decides it: the API publishes through the durable outbox and keeps accepting writes without the broker
+    /// (<see cref="HealthStatus.Degraded"/>); a consumer has nothing to do without it (<see cref="HealthStatus.Unhealthy"/>).
+    /// </param>
+    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder, HealthStatus messageBrokerFailureStatus)
         where TBuilder : IHostApplicationBuilder
     {
         builder.AddSerilogDefaults();
         builder.AddOpenTelemetryDefaults();
-        builder.AddDefaultHealthChecks();
+        builder.AddDefaultHealthChecks(messageBrokerFailureStatus);
         return builder;
     }
 
@@ -63,8 +69,19 @@ public static class ServiceDefaultsExtensions
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
         app.MapHealthChecks(LivenessPath, new HealthCheckOptions { Predicate = r => r.Tags.Contains(LiveTag) });
-        // Degraded (Redis down) still answers 200: the API fails open to the database without the cache.
-        app.MapHealthChecks(ReadinessPath, new HealthCheckOptions { Predicate = r => r.Tags.Contains(ReadyTag) });
+        // Degraded answers 200 with "Degraded" in the body, so the replica stays in the load balancer: without Redis
+        // reads fall through to the database, and without RabbitMQ events wait in the outbox. Only Unhealthy
+        // (PostgreSQL down) takes it out. These are ASP.NET Core's defaults, spelled out because readiness relies on them.
+        app.MapHealthChecks(ReadinessPath, new HealthCheckOptions
+        {
+            Predicate = r => r.Tags.Contains(ReadyTag),
+            ResultStatusCodes =
+            {
+                [HealthStatus.Healthy] = StatusCodes.Status200OK,
+                [HealthStatus.Degraded] = StatusCodes.Status200OK,
+                [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable,
+            },
+        });
         return app;
     }
 
@@ -154,7 +171,7 @@ public static class ServiceDefaultsExtensions
     /// Liveness has no dependencies. Readiness checks each dependency whose connection string is configured
     /// (the API has all three; the worker only RabbitMQ and exposes no endpoint).
     /// </summary>
-    private static void AddDefaultHealthChecks(this IHostApplicationBuilder builder)
+    private static void AddDefaultHealthChecks(this IHostApplicationBuilder builder, HealthStatus messageBrokerFailureStatus)
     {
         var checks = builder.Services.AddHealthChecks()
             .AddCheck("self", () => HealthCheckResult.Healthy(), tags: [LiveTag]);
@@ -172,6 +189,7 @@ public static class ServiceDefaultsExtensions
             checks.AddRabbitMQ(
                 sp => sp.GetRequiredService<RabbitMqHealthConnection>().GetAsync(),
                 name: "rabbitmq",
+                failureStatus: messageBrokerFailureStatus,
                 tags: [ReadyTag]);
         }
 
